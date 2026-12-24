@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://raw.githubusercontent.com; font-src 'self' data:">
+  <title>Ednid Roms</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" data-go="galerie" title="Ma galerie">
+      <span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3h11A1.5 1.5 0 0 1 18 4.5V6h.500A1.5 1.5 0 0 1 20 7.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z" fill="#fff"/><path d="M7 8h10v7H7zM9 17.5h6V21H9z" fill="#0b6f86"/></svg></span>
+      <span class="brand-name">Ednid <b>Roms</b></span>
+    </button>
+    <nav class="nav">
+      <button class="nav-link" data-go="galerie">Ma galerie</button>
+      <button class="nav-link" data-go="enligne">Jeux à installer</button>
+      <button class="nav-link" data-go="reglages">Réglages</button>
+    </nav>
+    <div class="top-right">
+      <label class="search">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="recherche" type="search" placeholder="Rechercher un jeu…" autocomplete="off" spellcheck="false">
+      </label>
+      <div id="ednidAccount" class="ednid-account hidden"></div>
+      <button class="btn primary" data-action="ajouter">Ajouter mes jeux</button>
+    </div>
+  </header>
+  <main id="vue" class="view"></main>
+  <div id="modale"></div>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="ednid-ui.js"></script>
+  <script src="ednid-whatsnew.js"></script>
+  <script src="outils.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

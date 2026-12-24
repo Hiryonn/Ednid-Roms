@@ -1,0 +1,228 @@
+// Galerie : un dossier rangé par console, plus les dossiers suivis (lus sur place, jamais modifiés).
+//   galerie.json        dossiers, noms, favoris et jeux installés depuis la bibliothèque en ligne
+//   images/<jeu>        image choisie ou reçue avec le jeu
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const C = require('./cartouches');
+
+const RANGEMENT = { gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', ds: 'Nintendo DS' };
+let base;
+let emulateur; // données de Virtual GBA / DS : seulement lues
+let etat = { dossier: '', suivis: [], jeux: {}, installes: {} };
+
+function garder() {
+  const f = path.join(base, 'galerie.json');
+  fs.writeFileSync(f + '.tmp', JSON.stringify(etat));
+  if (fs.existsSync(f)) fs.copyFileSync(f, f + '.ancien');
+  fs.renameSync(f + '.tmp', f);
+}
+function init({ donnees, dossier, donneesEmulateur }) {
+  base = donnees;
+  emulateur = donneesEmulateur;
+  fs.mkdirSync(path.join(base, 'images'), { recursive: true });
+  etat = { dossier, suivis: [], jeux: {}, installes: {} };
+  for (const f of ['galerie.json', 'galerie.json.ancien']) {
+    try {
+      Object.assign(etat, JSON.parse(fs.readFileSync(path.join(base, f), 'utf8')));
+      break;
+    } catch {
+      /* absent ou abîmé */
+    }
+  }
+}
+
+// Une seule opération sur les fichiers à la fois
+let file = Promise.resolve();
+const aSonTour = (fn) => (...a) => {
+  const p = file.then(() => fn(...a));
+  file = p.catch(() => {});
+  return p;
+};
+
+const dans = (dossier, f) => {
+  const r = path.relative(dossier, f);
+  return !r || (r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r));
+};
+function jeu(id) {
+  const j = Object.hasOwn(etat.jeux, id) ? etat.jeux[id] : null;
+  if (!j) throw new Error("Ce jeu n'est plus dans la galerie.");
+  return j;
+}
+
+/* ------------------------------------ Lecture ------------------------------------ */
+function lireEmulateur() {
+  try {
+    const b = JSON.parse(fs.readFileSync(path.join(emulateur, 'bibliotheque.json'), 'utf8'));
+    return { jeux: b.jeux || {}, dossiers: b.dossiers || [] };
+  } catch {
+    return null;
+  }
+}
+const date = (f) => (fs.statSync(f, { throwIfNoEntry: false }) || { mtimeMs: 0 }).mtimeMs;
+const imageEmulateur = (id) => path.join(emulateur, 'parties', id, 'pochette.png');
+
+function lister() {
+  const e = lireEmulateur();
+  const jeux = Object.values(etat.jeux).filter((j) => fs.existsSync(j.fichier)).map((j) => {
+    const joue = (e && Object.hasOwn(e.jeux, j.id) && e.jeux[j.id]) || {};
+    const choisie = date(path.join(base, 'images', j.id));
+    return { ...j, image: choisie || date(imageEmulateur(j.id)), imageChoisie: choisie > 0, temps: joue.temps || 0, joue: joue.joue || 0, range: dans(etat.dossier, j.fichier) };
+  });
+  return {
+    jeux, dossier: etat.dossier, suivis: etat.suivis,
+    installes: Object.fromEntries(Object.entries(etat.installes).filter(([, id]) => jeux.some((j) => j.id === id))),
+    emulateur: { present: !!e, relie: !!e && e.dossiers.some((d) => dans(d, etat.dossier)) },
+  };
+}
+
+function mime(b) {
+  if (b.toString('latin1', 1, 4) === 'PNG') return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b.toString('latin1', 0, 3) === 'GIF') return 'image/gif';
+  if (b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+function image(id) {
+  jeu(id);
+  for (const f of [path.join(base, 'images', id), imageEmulateur(id)]) {
+    if (!fs.existsSync(f)) continue;
+    const b = fs.readFileSync(f);
+    if (mime(b)) return `data:${mime(b)};base64,${b.toString('base64')}`;
+  }
+  return '';
+}
+function mettreImage(id, octets) {
+  jeu(id);
+  const f = path.join(base, 'images', id);
+  if (!octets) fs.rmSync(f, { force: true });
+  else if (mime(octets)) fs.writeFileSync(f, octets);
+}
+
+/* ----------------------------------- Rangement ----------------------------------- */
+function inscrire(fichier) {
+  const s = fs.statSync(fichier);
+  const r = C.reconnaitre(fichier);
+  const ancien = etat.jeux[r.id];
+  if (ancien && ancien.fichier !== fichier && fs.existsSync(ancien.fichier)) return { id: r.id, deja: true };
+  etat.jeux[r.id] = { ajoute: Date.now(), favori: false, ...ancien, ...r, titre: (ancien && ancien.titre) || r.titre, fichier, date: s.mtimeMs, octets: s.size };
+  return { id: r.id, deja: !!ancien };
+}
+
+// Un fichier illisible n'est pas relu à chaque ouverture, sauf s'il change
+const illisibles = new Map();
+const actualiser = aSonTour(async () => {
+  fs.mkdirSync(etat.dossier, { recursive: true });
+  const connus = new Map(Object.values(etat.jeux).map((j) => [j.fichier, j]));
+  let vus = 0;
+  let nouveaux = 0;
+  for (const f of [etat.dossier, ...etat.suivis].flatMap((d) => C.chercher(d))) {
+    const s = fs.statSync(f, { throwIfNoEntry: false });
+    if (!s) continue;
+    const j = connus.get(f);
+    if ((j && j.date === s.mtimeMs && j.octets === s.size) || illisibles.get(f) === s.mtimeMs) continue;
+    try {
+      if (!inscrire(f).deja) nouveaux++;
+    } catch {
+      illisibles.set(f, s.mtimeMs);
+    }
+    if (++vus % 10 === 0) await new Promise(setImmediate); // la fenêtre reste fluide
+  }
+  if (vus) garder();
+  return nouveaux;
+});
+
+const nomDeFichier = (nom) => nom.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim().slice(0, 120) || 'Jeu';
+function placeLibre(console_, nom, ext) {
+  const d = path.join(etat.dossier, RANGEMENT[console_]);
+  fs.mkdirSync(d, { recursive: true });
+  let f = path.join(d, `${nom}.${ext}`);
+  for (let n = 2; fs.existsSync(f); n++) f = path.join(d, `${nom} (${n}).${ext}`);
+  return f;
+}
+
+// Copie les jeux donnés (fichiers ou dossiers) dans la galerie, chacun dans le dossier de sa console
+const ajouter = aSonTour(async (chemins) => {
+  const bilan = { ajoutes: 0, deja: 0, erreurs: [] };
+  const fichiers = chemins.flatMap((c) => (fs.statSync(c).isDirectory() ? C.chercher(c) : [c]));
+  for (const f of fichiers) {
+    try {
+      const r = C.reconnaitre(f);
+      const ancien = etat.jeux[r.id];
+      if (ancien && fs.existsSync(ancien.fichier)) {
+        bilan.deja++;
+        continue;
+      }
+      let vers = f;
+      if (!dans(etat.dossier, f)) {
+        vers = placeLibre(r.console, nomDeFichier(path.basename(f, path.extname(f))), C.extension(f));
+        try {
+          await fs.promises.copyFile(f, vers);
+        } catch (e) {
+          fs.rmSync(vers, { force: true });
+          throw new Error(e.code === 'ENOSPC' ? "il n'y a plus assez de place sur le disque." : 'la copie a échoué.');
+        }
+      }
+      inscrire(vers);
+      bilan.ajoutes++;
+    } catch (e) {
+      bilan.erreurs.push(`${path.basename(f)} : ${e.message}`);
+    }
+  }
+  garder();
+  return bilan;
+});
+
+// Range un jeu téléchargé (fichier provisoire, sans extension)
+const installer = aSonTour(async (provisoire, fiche, octetsImage) => {
+  const r = C.reconnaitre(provisoire);
+  let id = r.id;
+  if (etat.jeux[id] && fs.existsSync(etat.jeux[id].fichier)) fs.rmSync(provisoire, { force: true });
+  else {
+    const vers = placeLibre(r.console, nomDeFichier(fiche.titre), C.extension(provisoire));
+    await fs.promises.copyFile(provisoire, vers);
+    fs.rmSync(provisoire, { force: true });
+    id = inscrire(vers).id;
+    etat.jeux[id].titre = fiche.titre;
+  }
+  Object.assign(etat.jeux[id], { auteur: fiche.auteur, licence: fiche.licence, source: fiche.source, description: fiche.description });
+  if (octetsImage && !fs.existsSync(path.join(base, 'images', id))) mettreImage(id, octetsImage);
+  etat.installes[fiche.cle] = id;
+  garder();
+  return id;
+});
+
+const modifier = (id, { titre, favori }) => {
+  const j = jeu(id);
+  if (typeof titre === 'string' && titre.trim()) j.titre = titre.trim().slice(0, 120);
+  if (typeof favori === 'boolean') j.favori = favori;
+  garder();
+};
+
+function verifierDossier(d) {
+  if (path.parse(d).root === d) throw new Error('Choisis un dossier, pas un disque entier.');
+  return d;
+}
+function suivre(d) {
+  verifierDossier(d);
+  if (![etat.dossier, ...etat.suivis].some((x) => dans(x, d))) etat.suivis.push(d);
+  garder();
+}
+// Les fichiers restent où ils sont : seules leurs fiches quittent la galerie
+function neplusSuivre(d) {
+  etat.suivis = etat.suivis.filter((x) => x !== d);
+  const lus = [etat.dossier, ...etat.suivis];
+  for (const j of Object.values(etat.jeux)) if (!lus.some((x) => dans(x, j.fichier))) delete etat.jeux[j.id];
+  garder();
+}
+function changerDossier(d) {
+  verifierDossier(d);
+  const ancien = etat.dossier;
+  if (d === ancien) return;
+  etat.dossier = d;
+  etat.suivis = etat.suivis.filter((x) => !dans(d, x));
+  if (!dans(d, ancien) && !etat.suivis.some((x) => dans(x, ancien))) etat.suivis.push(ancien); // ses jeux restent visibles
+  garder();
+}
+
+module.exports = { init, lister, jeu, image, mettreImage, actualiser, ajouter, installer, modifier, suivre, neplusSuivre, changerDossier };
