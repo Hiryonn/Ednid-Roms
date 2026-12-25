@@ -9,6 +9,13 @@ const G = require('./src/galerie');
 const D = require('./src/depot');
 const C = require('./src/cartouches');
 
+// ROM Library s'appelait « Ednid Roms » : les jeux et les réglages déjà là restent où ils sont
+const dossierDans = (parent) => {
+  const ancien = path.join(parent, 'Ednid Roms');
+  return fs.existsSync(ancien) ? ancien : path.join(parent, 'ROM Library');
+};
+app.setPath('userData', dossierDans(app.getPath('appData')));
+
 const EMULATEUR = 'virtual-gba-ds';
 let win = null;
 let ednid = null;
@@ -165,7 +172,7 @@ function createWindow() {
     minWidth: 720,
     minHeight: 520,
     backgroundColor: process.env.EDNID_THEME === 'light' ? '#f3f3f7' : '#0f1117',
-    title: 'Ednid Roms',
+    title: 'ROM Library',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -188,7 +195,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.ednidfactory.ednidroms');
   G.init({
     donnees: path.join(app.getPath('userData'), 'data'),
-    dossier: path.join(app.getPath('documents'), 'Ednid Roms'),
+    dossier: dossierDans(app.getPath('documents')),
     donneesEmulateur: path.join(app.getPath('appData'), 'Virtual GBA DS', 'data'),
   });
   registerIpc();

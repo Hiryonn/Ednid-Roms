@@ -1,7 +1,7 @@
 {
   "name": "ednid-roms",
-  "productName": "Ednid Roms",
-  "version": "1.0.0",
+  "productName": "ROM Library",
+  "version": "1.1.0",
   "description": "Galerie de ROM Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS.",
   "main": "main.js",
   "author": "Ednid Factory",
@@ -17,17 +17,17 @@
   },
   "build": {
     "appId": "com.ednidfactory.ednidroms",
-    "productName": "Ednid Roms",
+    "productName": "ROM Library",
     "directories": { "buildResources": "build", "output": "dist" },
     "files": ["main.js", "preload.js", "src/**", "renderer/**", "LICENSE", "assets/icon.png"],
     "win": { "target": ["nsis", "portable"], "icon": "build/icon.ico" },
-    "portable": { "artifactName": "Ednid-Roms-Portable.exe" },
+    "portable": { "artifactName": "ROM-Library-Portable.exe" },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "shortcutName": "Ednid Roms"
+      "shortcutName": "ROM Library"
     },
     "mac": { "target": "dmg", "icon": "build/icon.png", "category": "public.app-category.utilities" },
     "linux": { "target": "AppImage", "icon": "build/icon.png" }

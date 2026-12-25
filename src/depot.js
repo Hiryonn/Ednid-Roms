@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const C = require('./cartouches');
 
-const DEPOT = 'Hiryonn/Ednid-Roms-Jeux';
+const DEPOT = 'Hiryonn/ROM-Library-Jeux';
 const MO = 1024 * 1024;
 const TAILLE_MAX = 600 * MO;
 const IMAGES = ['png', 'jpg', 'jpeg', 'webp', 'gif'];

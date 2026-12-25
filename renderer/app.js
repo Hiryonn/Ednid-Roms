@@ -263,7 +263,7 @@ function vueReglages() {
       <div class="reglage"><div>Ajouter un jeu au dépôt<small>Pour qui gère le dépôt. Jeux libres, ou partagés avec l'accord de leur auteur.</small></div><button class="btn petit-btn" data-action="proposer">Ajouter</button></div>
       ${ignores.length ? `<div class="reglage"><div>${nombre(ignores.length, 'jeu du dépôt n’est pas affiché', 'jeux du dépôt ne sont pas affichés')}<ul class="ignores">${ignores.map((j) => `<li>${esc(j.titre)} : il manque ${esc(j.manque.join(', '))}</li>`).join('')}</ul></div></div>` : ''}
     </div>
-    <h2 class="section-title">À propos</h2><div class="panel apropos"><p>Ednid Roms ${esc(S.version)}. Aucun jeu du commerce ni BIOS n'est fourni. Tes jeux restent sur ton ordinateur.</p>
+    <h2 class="section-title">À propos</h2><div class="panel apropos"><p>ROM Library ${esc(S.version)}. Aucun jeu du commerce ni BIOS n'est fourni. Tes jeux restent sur ton ordinateur.</p>
       <p class="muted">Game Boy, Game Boy Advance et Nintendo DS sont des marques de Nintendo, qui n'est pas lié à ce logiciel.</p></div></div>`;
 }
 function proposer() {
@@ -385,7 +385,7 @@ window.addEventListener('focus', async () => {
 (async () => {
   Object.assign(S, await api.etat());
   EdnidUI.init({ accentVars: ['--accent'], softVar: '--accent-soft', accountEl: $('#ednidAccount') });
-  try { EdnidWhatsNew.show({ appId: 'ednid-roms', appName: 'Ednid Roms', version: S.version, openExternal: api.lien }); } catch { /* hors ligne */ }
+  try { EdnidWhatsNew.show({ appId: 'ednid-roms', appName: 'ROM Library', version: S.version, openExternal: api.lien }); } catch { /* hors ligne */ }
   aller('galerie');
   const r = await tenter(api.actualiser());
   if (r) majGalerie(r.galerie);

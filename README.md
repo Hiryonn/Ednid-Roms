@@ -1,11 +1,13 @@
-# Ednid Roms
+# ROM Library
 
 La galerie de ROM d'Ednid Factory, à côté de l'émulateur Virtual GBA / DS : Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS, sur Windows et Mac.
 
-- **Ma galerie** : tes jeux (`.gb`, `.gbc`, `.gba`, `.nds`, `.zip`) copiés et rangés par console dans `Documents\Ednid Roms`. Favoris, recherche, tri, images, temps de jeu lu dans l'émulateur. Un dossier « suivi » est lu sur place, sans copie.
-- **Jeux à installer** : les jeux libres du dépôt [Ednid-Roms-Jeux](https://github.com/Hiryonn/Ednid-Roms-Jeux), installés en un clic.
+- **Ma galerie** : tes jeux (`.gb`, `.gbc`, `.gba`, `.nds`, `.zip`) copiés et rangés par console dans `Documents\ROM Library`. Favoris, recherche, tri, images, temps de jeu lu dans l'émulateur. Un dossier « suivi » est lu sur place, sans copie.
+- **Jeux à installer** : les jeux libres du dépôt [ROM-Library-Jeux](https://github.com/Hiryonn/ROM-Library-Jeux), installés en un clic.
 
 Aucun jeu du commerce ni BIOS n'est fourni.
+
+Le logiciel s'appelait « Ednid Roms » : si `Documents\Ednid Roms` ou `%APPDATA%\Ednid Roms` existe déjà, il continue de s'en servir et rien n'est perdu. Le dépôt, l'identifiant `ednid-roms` et l'`appId` gardent l'ancien nom pour que les mises à jour suivent.
 
 ## Relier l'émulateur
 
