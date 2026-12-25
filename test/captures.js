@@ -15,6 +15,16 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 let rate = 0;
 const verifier = (nom, ok, detail = '') => { console.log(`${ok ? 'ok ' : 'NON'} ${nom} ${detail}`); if (!ok) rate++; };
 let ouvert = '';
+const cp = require('child_process'); // le launcher n'existe pas ici : EDNID_OUVRIR le remplace s'il est donné
+const execFile = cp.execFile;
+let lance = '';
+cp.execFile = (c, a, ...r) => {
+  if (c !== 'open') return execFile(c, a, ...r);
+  lance = a[a.length - 1];
+  if (process.env.EDNID_OUVRIR) cp.spawn(process.env.EDNID_OUVRIR, [lance.replace('--lancer=', ''), app.getPath('appData')], { stdio: 'inherit' });
+  return r[r.length - 1](null);
+};
+const E = require('../src/emulateurs');
 shell.openExternal = async (u) => { ouvert = u; };
 
 const D = require('../src/depot');
@@ -55,8 +65,8 @@ async function essai(w) {
   await photo('3-detail');
   await cliquer('[data-action="fermer"]');
   await js(`document.querySelectorAll('[data-installer]').forEach((b) => b.click())`);
-  for (let i = 0; i < 100 && (await n('.place-installer [data-fiche]')) < jeux.length; i++) await attendre(200);
-  verifier('installation', (await n('.place-installer [data-fiche]')) === jeux.length, `${await n('.place-installer [data-fiche]')}/${jeux.length}`);
+  for (let i = 0; i < 100 && (await n('.place-installer [data-jouer]')) < jeux.length; i++) await attendre(200);
+  verifier('installation', (await n('.place-installer [data-jouer]')) === jeux.length, `${await n('.place-installer [data-jouer]')}/${jeux.length}`);
   await photo('4-installes');
   await cliquer('.nav-link[data-go="galerie"]');
   w.setSize(1240, 1500); // toutes les cartes à l'écran : leurs images se chargent
@@ -68,6 +78,22 @@ async function essai(w) {
   await attendre(200);
   verifier('favori', (await n('.coeur.oui')) === 1);
   await photo('5-galerie');
+  // Un jeu s'ouvre dans son émulateur, ou sa page est proposée
+  const appData = app.getPath('appData');
+  const launcher = (installed) => { fs.mkdirSync(path.join(appData, 'ednid-factory'), { recursive: true }); fs.writeFileSync(path.join(appData, 'ednid-factory', 'library.json'), JSON.stringify({ installed })); };
+  launcher({});
+  await cliquer('.carte [data-jouer]');
+  await attendre(400);
+  verifier('émulateur absent', (await n('[data-boutique="virtual-gba-ds"]')) === 1);
+  await photo('11-absent');
+  await cliquer('[data-boutique]');
+  verifier('page de la Boutique', ouvert === 'ednid-factory://app/virtual-gba-ds', ouvert);
+  launcher(Object.fromEntries(Object.keys(E.EMULATEURS).map((id) => [id, { path: sortie }])));
+  await attendre(1500);
+  await cliquer('.carte [data-jouer]');
+  await attendre(400);
+  verifier('jeu ouvert', lance === '--lancer=virtual-gba-ds' && !(await n('.voile')), lance);
+  await photo('12-ouvert');
   await cliquer('.carte [data-fiche]');
   await photo('6-fiche');
   await cliquer('[data-option="renommer"]');
@@ -96,5 +122,26 @@ async function essai(w) {
   await photo('9-clair');
   w.setSize(740, 700);
   await photo('10-etroit');
+  // Jeux 3DS, GameCube, Wii et Wii U : ajoutés sans copie
+  const disque = (m, ou) => { const b = Buffer.alloc(0x400); b.write('GAAE01'); b.writeUInt32BE(m, ou); return b; };
+  const amateur = Buffer.alloc(0x400);
+  amateur.write('3DSX'); // programme amateur, sans en-tête de cartouche
+  const gros = [['Essai 3DS.3dsx', amateur], ['Essai GameCube.iso', disque(0xc2339f3d, 0x1c)], ['Essai Wii.iso', disque(0x5d1c9ea3, 0x18)], ['Essai Wii U.wua', Buffer.alloc(400, 3)]].map(([nom, b]) => { const f = path.join(sortie, nom); fs.writeFileSync(f, b); return f; });
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: gros });
+  w.setSize(1240, 1500);
+  await cliquer('[data-action="ajouter"]');
+  await attendre(600);
+  verifier('gros jeux', (await n('.rubrique')) >= 5 && (await n('.carte')) === jeux.length + 4, String(await n('.carte')));
+  await photo('13-toutes');
+  for (const [titre, id] of [['Essai 3DS', 'virtual-3ds'], ['Essai GameCube', 'virtual-gamecube-wii']]) {
+    await cliquer(`[aria-label="Jouer à ${titre}"]`);
+    await attendre(1800);
+    verifier(titre, lance === `--lancer=${id}`, lance);
+    if (!process.env.EDNID_OUVRIR) continue;
+    for (let i = 0; i < 60 && E.enAttente(id, appData); i++) await attendre(500);
+    await attendre(1500);
+    const b = JSON.parse(fs.readFileSync(path.join(appData, E.EMULATEURS[id].donnees, 'data', 'bibliotheque.json'), 'utf8'));
+    verifier(`${titre} reçu par l'émulateur`, Object.values(b.jeux).some((j) => j.fichier.includes(titre)));
+  }
 }
 require('../main.js');

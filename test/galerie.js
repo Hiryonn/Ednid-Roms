@@ -62,7 +62,7 @@ const rate = async (p, motif) => assert.rejects(p, motif);
 
   /* ---- Galerie ---- */
   const emu = path.join(d, 'emulateur');
-  const options = { donnees: path.join(d, 'data'), dossier: path.join(d, 'galerie'), donneesEmulateur: emu };
+  const options = { donnees: path.join(d, 'data'), dossier: path.join(d, 'galerie'), donneesEmulateurs: [emu, path.join(d, 'emu3ds'), path.join(d, 'emuwii')] };
   G.init(options);
   await G.actualiser();
   const s1 = ecrire('source/Zelda like, The (Fr).gb', a);
@@ -105,11 +105,66 @@ const rate = async (p, motif) => assert.rejects(p, motif);
   assert.equal(G.lister().installes.jeu, nouveau);
 
   // Données de l'émulateur
-  assert.deepEqual(G.lister().emulateur, { present: false, relie: false });
-  ecrire('emulateur/bibliotheque.json', JSON.stringify({ dossiers: [path.join(d, 'galerie')], jeux: { [id]: { temps: 90, joue: 5 } } }));
+  ecrire('emulateur/bibliotheque.json', JSON.stringify({ jeux: { [id]: { temps: 90, joue: 5 } } }));
   l = G.lister();
-  assert.deepEqual(l.emulateur, { present: true, relie: true });
   assert.equal(l.jeux.find((x) => x.id === id).temps, 90);
+
+  /* ---- Jeux 3DS, GameCube, Wii et Wii U ---- */
+  const disque = (wii, numero, n = 0) => { const b = Buffer.alloc(0x400); b.write(numero); b[6] = n; b.writeUInt32BE(wii ? 0x5d1c9ea3 : 0xc2339f3d, wii ? 0x18 : 0x1c); b.write('NOM DU DISQUE', 0x20); return b; };
+  const place = (b, debut, n = debut + 0x200) => { const r = Buffer.alloc(n); b.copy(r, debut, 0, 0x100); return r; };
+  const wbfs = place(disque(true, 'RWBE01'), 0x200); wbfs.write('WBFS'); wbfs[8] = 9;
+  const ciso = place(disque(false, 'GCIE01'), 0x8000); ciso.write('CISO');
+  const rvz = place(disque(true, 'RVZE01').subarray(0, 0x80), 0x58); rvz.write('RVZ\x01', 0, 'latin1');
+  const ncsd = Buffer.alloc(0x400); ncsd.write('NCSD', 0x100);
+  const cia = (genre) => { const b = Buffer.alloc(0x2500); b.writeUInt32LE(0x2020, 0); b.writeUInt32BE(0x10004, 0x2040); b.write(genre, 0x2040 + 0x140 + 0x4c, 'hex'); return b; };
+  const attendus = [
+    ['Mon disque (Europe).iso', disque(false, 'GAAE01'), 'gc', 'Mon disque'], ['Mon disque (Disc 2).gcm', disque(false, 'GAAE01', 1), 'gc', 'Mon disque (disque 2)'],
+    ['RABE01.iso', disque(true, 'RABE01'), 'wii', 'NOM DU DISQUE'], ['a wbfs.wbfs', wbfs, 'wii', 'a wbfs'], ['a ciso.ciso', ciso, 'gc', 'a ciso'], ['a rvz.rvz', rvz, 'wii', 'a rvz'],
+    ['Cartouche decrypted.3ds', ncsd, '3ds', 'Cartouche'], ['Installable.cia', cia('00040000'), '3ds', 'Installable'], ['Archive.wua', Buffer.alloc(300, 7), 'wiiu', 'Archive'],
+    ['Disque.iso', Buffer.concat([Buffer.from('WUP-'), Buffer.alloc(0x200)]), 'wiiu', 'Disque'],
+  ];
+  const gros = attendus.map(([nom, b], i) => ecrire(`gros/${i}/${nom}`, b));
+  for (const x of ['code/jeu.rpx', 'content/a']) ecrire('gros/dossier/' + x, Buffer.alloc(1000));
+  gros.push(ecrire('gros/dossier/meta/meta.xml', '<menu><title_id type="hexBinary" length="8">0005000010101C00</title_id><longname_en type="string">Dossier &amp;\nCie</longname_en></menu>'));
+  attendus.push(['meta.xml', null, 'wiiu', 'Dossier & Cie']);
+  const { reconnaitre } = require('../src/jeux');
+  attendus.forEach(([nom, , c, titre], i) => { const r = reconnaitre(gros[i]); assert.deepEqual([r.console, r.titre], [c, titre], nom); });
+  assert.throws(() => reconnaitre(ecrire('maj.cia', cia('0004000e'))), /mise à jour/);
+  assert.throws(() => reconnaitre(ecrire('film.iso', Buffer.alloc(0x400))), /pas un disque/);
+  for (const nom of ['vide.iso', 'vide.3ds', 'vide.wad', 'vide.wua', 'vide.rvz']) assert.throws(() => reconnaitre(ecrire(nom, Buffer.alloc(0))), /vide ou abîmé/, nom);
+  const b2 = await G.ajouter([path.join(d, 'gros')]);
+  assert.deepEqual([b2.ajoutes, b2.erreurs], [attendus.length, []]);
+  l = G.lister();
+  const grosJeux = l.jeux.filter((x) => x.surPlace);
+  assert.deepEqual(grosJeux.map((x) => x.fichier).sort(), [...gros].sort(), 'les gros jeux ne sont pas copiés');
+  assert.ok(grosJeux.find((x) => x.ext === 'dossier').octets > 2000);
+  G.neplusSuivre('rien');
+  assert.equal(G.lister().jeux.length, l.jeux.length);
+  const unDS = grosJeux.find((x) => x.fichier === gros[6]);
+  ecrire('emu3ds/images/x', png);
+  ecrire('emu3ds/bibliotheque.json', JSON.stringify({ jeux: { a: { fichier: gros[6], temps: 60, joue: 9, image: 'x' } } }));
+  assert.equal(G.lister().jeux.find((x) => x.id === unDS.id).temps, 60);
+  assert.match(G.image(unDS.id), /^data:image\/png/);
+  assert.equal(G.image(grosJeux.find((x) => x !== unDS).id), '');
+
+  /* ---- Ouvrir dans l'émulateur ---- */
+  const E = require('../src/emulateurs');
+  const appData = path.join(d, 'appData');
+  const lances = [];
+  const o = { appData, fetch: async () => ({ json: async () => ({ apps: [{ id: 'virtual-gba-ds' }] }) }), lanceur: async (x) => lances.push(x) };
+  const noter = (apps) => ecrire('appData/ednid-factory/library.json', JSON.stringify(apps));
+  noter({ installed: { 'virtual-gba-ds': { path: d }, 'virtual-gamecube-wii': { path: path.join(d, 'disparu') } }, custom: [{ id: 'virtual-3ds' }] });
+  assert.deepEqual(await E.ouvrir(G.jeu(id), o), { id: 'virtual-gba-ds', nom: 'Virtual GBA / NDS', ouvert: true });
+  assert.equal(E.enAttente('virtual-gba-ds', appData), true);
+  const note = JSON.parse(fs.readFileSync(path.join(appData, 'Virtual GBA DS', 'a-ouvrir.json')));
+  assert.deepEqual([note.id, note.fichier], [id, G.jeu(id).fichier]);
+  assert.equal((await E.ouvrir(unDS, o)).ouvert, true);
+  assert.deepEqual(await E.ouvrir({ console: 'wii' }, o), { id: 'virtual-gamecube-wii', nom: 'Virtual GameCube / Wii / Wii U', ouvert: false, sorti: false });
+  noter({ installed: {} });
+  assert.equal((await E.ouvrir(G.jeu(id), o)).sorti, true);
+  assert.deepEqual(lances, ['virtual-gba-ds', 'virtual-3ds']);
+  for (const x of grosJeux) G.retirer(x.id);
+  assert.ok(gros.every((x) => fs.existsSync(x)));
 
   // Tout est retrouvé à l'ouverture suivante ; changer de dossier garde les anciens jeux visibles
   G.init(options);

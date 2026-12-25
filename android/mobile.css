@@ -34,4 +34,5 @@
   .toast { bottom: 76px; width: max-content; }
 }
 /* Pas de survol au doigt : le cœur reste visible */
+html.android .lecture { display: none; }
 html.android .coeur { opacity: 1; width: 36px; height: 36px; }

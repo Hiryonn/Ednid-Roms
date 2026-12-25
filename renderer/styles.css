@@ -109,7 +109,7 @@ input[type="range"] { accent-color: var(--accent); width: 180px; }
 .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 22px 18px; }
 .pochette { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: linear-gradient(150deg, var(--a), var(--b)); box-shadow: var(--shadow); }
 .pochette img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; image-rendering: pixelated; }
-.pochette img.choisie { object-fit: cover; image-rendering: auto; }
+.pochette.lisse img { image-rendering: auto; }
 .cartouche { width: 58%; aspect-ratio: .92; border-radius: 10px 10px 6px 6px; background: rgba(0, 0, 0, .28); display: grid; place-items: center; color: #fff; font-size: 40px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .14); }
 .icone-ds { width: 68px; height: 68px; image-rendering: pixelated; }
 .badge { position: absolute; top: 9px; left: 9px; padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, .62); color: #fff; font-size: 11px; font-weight: 700; }
@@ -164,7 +164,6 @@ input[type="range"] { accent-color: var(--accent); width: 180px; }
 .outils .filtres { flex: 1; margin: 0; }
 .select { color: var(--text); }
 .select option { background: var(--panel2); }
-.lecture { font-weight: 700; }
 .coeur { position: absolute; top: 7px; right: 7px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; opacity: 0; z-index: 1; transition: opacity .15s; }
 .carte { position: relative; min-width: 0; }
 .carte:hover .coeur, .coeur:focus-visible, .coeur.oui { opacity: 1; }

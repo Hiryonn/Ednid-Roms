@@ -1,8 +1,8 @@
 {
   "name": "ednid-roms",
   "productName": "ROM Library",
-  "version": "1.1.0",
-  "description": "Galerie de ROM Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS.",
+  "version": "1.2.0",
+  "description": "Galerie de ROM Game Boy, DS, 3DS, GameCube, Wii et Wii U, qui ouvre chaque jeu dans son émulateur Ednid.",
   "main": "main.js",
   "author": "Ednid Factory",
   "license": "MIT",

@@ -1,13 +1,13 @@
 'use strict';
 require('./src/ednid-crash').install({ app: 'ednid-roms', electron: require('electron') }); // rapports de plantage (launcher)
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, net, clipboard } = require('electron');
-const { execFile, spawn } = require('child_process');
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ednidLink = require('./src/ednid-link'); // compte et thème (launcher Ednid Factory)
 const G = require('./src/galerie');
 const D = require('./src/depot');
-const C = require('./src/cartouches');
+const J = require('./src/jeux');
+const E = require('./src/emulateurs');
 
 // ROM Library s'appelait « Ednid Roms » : les jeux et les réglages déjà là restent où ils sont
 const dossierDans = (parent) => {
@@ -16,7 +16,6 @@ const dossierDans = (parent) => {
 };
 app.setPath('userData', dossierDans(app.getPath('appData')));
 
-const EMULATEUR = 'virtual-gba-ds';
 const TELEPHONE = process.platform === 'android';
 let win = null;
 let ednid = null;
@@ -81,21 +80,6 @@ function annuler(cle) {
   annoncer('installation', etatInstallation());
 }
 
-/* ------------------------------------ Émulateur ------------------------------------ */
-// Ouvert par le launcher, pour que le compte et le temps de jeu suivent
-function ouvrirEmulateur() {
-  if (process.platform !== 'win32') return shell.openExternal(`ednid-factory://app/${EMULATEUR}`);
-  return new Promise((oui, non) => {
-    execFile('reg', ['query', 'HKCU\\Software\\Classes\\ednid-factory\\shell\\open\\command', '/ve'], { windowsHide: true }, (e, sortie) => {
-      const exe = !e && (/"([^"]+\.exe)"/i.exec(sortie) || [])[1];
-      if (!exe || !fs.existsSync(exe)) return non(new Error('Ouvre Virtual GBA / NDS depuis Ednid Factory.'));
-      const p = spawn(exe, [`--lancer=${EMULATEUR}`], { detached: true, stdio: 'ignore' });
-      p.once('error', () => non(new Error('Ouvre Virtual GBA / NDS depuis Ednid Factory.')));
-      p.once('spawn', () => { p.unref(); oui(); });
-    });
-  });
-}
-
 /* --------------------------------------- IPC --------------------------------------- */
 function registerIpc() {
   // Les erreurs arrivent dans la page avec leur message, sans l'habillage d'Electron
@@ -115,7 +99,7 @@ function registerIpc() {
   gerer('etat', () => ({ version: app.getVersion(), depot: D.DEPOT, galerie: G.lister() }));
   gerer('actualiser', async () => ({ nouveaux: await G.actualiser(), galerie: G.lister() }));
   gerer('ajouter', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Ajouter des jeux', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Jeux GB, GBC, GBA et DS', extensions: C.ACCEPTES }] });
+    const r = await dialog.showOpenDialog(win, { title: 'Ajouter des jeux', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Jeux', extensions: J.ACCEPTES }] });
     return r.canceled ? null : ajouter(r.filePaths);
   });
   gerer('deposer', (chemins) => ajouter((chemins || []).map(String)));
@@ -125,19 +109,21 @@ function registerIpc() {
     G.mettreImage(id, url ? Buffer.from(String(url).split(',')[1] || '', 'base64') : null);
     return G.lister();
   });
-  gerer('montrer', (id) => shell.showItemInFolder(G.jeu(id).fichier));
+  gerer('montrer', (id) => shell.showItemInFolder(J.emplacement(G.jeu(id))));
   gerer('corbeille', async (id) => {
     if (TELEPHONE) { // pas de corbeille : le fichier est supprimé
       fs.rmSync(G.jeu(id).fichier);
       return G.lister();
     }
     try {
-      await shell.trashItem(G.jeu(id).fichier);
+      await shell.trashItem(J.emplacement(G.jeu(id)));
     } catch {
       throw new Error("Le fichier n'a pas pu être mis à la corbeille. Il est peut-être ouvert dans l'émulateur.");
     }
     return G.lister();
   });
+
+  gerer('retirer', (id) => (G.retirer(id), G.lister()));
 
   gerer('dossier:suivre', async () => {
     const d = await choisirDossier('Suivre un dossier de jeux');
@@ -156,7 +142,6 @@ function registerIpc() {
     const e = await shell.openPath(G.lister().dossier);
     if (e) throw new Error("Le dossier n'a pas pu être ouvert.");
   });
-  gerer('dossier:copier', () => clipboard.writeText(G.lister().dossier));
 
   gerer('en-ligne', async () => (enLigne = await D.charger(telecharger)));
   gerer('image-en-ligne', async (url) => {
@@ -168,7 +153,15 @@ function registerIpc() {
   gerer('annuler', annuler);
   gerer('page-ajout', (fiche) => shell.openExternal(D.pageAjout(fiche || {})));
 
-  gerer('emulateur', ouvrirEmulateur);
+  gerer('jouer', (id) => {
+    const j = G.jeu(id);
+    if (!fs.existsSync(j.fichier)) throw new Error("Le fichier de ce jeu n'est plus là.");
+    return E.ouvrir(j, { appData: app.getPath('appData'), fetch: telecharger, shell });
+  });
+  gerer('en-attente', (id) => E.enAttente(id, app.getPath('appData')));
+  gerer('boutique', (id) => {
+    if (Object.hasOwn(E.EMULATEURS, id)) return shell.openExternal(`ednid-factory://app/${id}`);
+  });
   gerer('lien', (url) => {
     if (/^https:\/\//i.test(String(url))) return shell.openExternal(url);
   });
@@ -206,7 +199,7 @@ app.whenReady().then(() => {
   G.init({
     donnees: path.join(app.getPath('userData'), 'data'),
     dossier: TELEPHONE ? '' : dossierDans(app.getPath('documents')), // sur téléphone, l'utilisateur le choisit
-    donneesEmulateur: path.join(app.getPath('appData'), 'Virtual GBA DS', 'data'),
+    donneesEmulateurs: Object.values(E.EMULATEURS).map((e) => path.join(app.getPath('appData'), e.donnees, 'data')),
   });
   registerIpc();
   ednid = ednidLink.bindElectron({ ipcMain, getWindow: () => win, nativeImage });

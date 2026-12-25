@@ -1,21 +1,27 @@
 # ROM Library
 
-La galerie de ROM d'Ednid Factory, à côté de l'émulateur Virtual GBA / NDS : Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS, sur Windows, Mac et Android.
+La galerie de ROM d'Ednid Factory : un clic sur un jeu l'ouvre dans l'émulateur Ednid de sa console. Windows, Mac et Android.
 
-- **Ma galerie** : tes jeux (`.gb`, `.gbc`, `.gba`, `.nds`, `.zip`) copiés et rangés par console dans `Documents\ROM Library`. Favoris, recherche, tri, images, temps de jeu lu dans l'émulateur. Un dossier « suivi » est lu sur place, sans copie.
+| Consoles | Émulateur | Où |
+| --- | --- | --- |
+| Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS | Virtual GBA / NDS | PC, Mac, Android |
+| Nintendo 3DS | Virtual 3DS | PC, Mac |
+| GameCube, Wii, Wii U | Virtual GameCube / Wii / Wii U | PC, Mac |
+
+- **Ma galerie** : tes jeux (`.gb`, `.gbc`, `.gba`, `.nds`, `.zip`) copiés et rangés par console dans `Documents\ROM Library`. Favoris, recherche, tri, images, temps de jeu lu dans l'émulateur. Un dossier « suivi » est lu sur place, sans copie. Les jeux 3DS, GameCube, Wii et Wii U, trop gros pour être copiés, restent toujours à leur place.
 - **Jeux à installer** : les jeux libres du dépôt [ROM-Library-Jeux](https://github.com/Hiryonn/ROM-Library-Jeux), installés en un clic.
 
 Aucun jeu du commerce ni BIOS n'est fourni.
 
 Le logiciel s'appelait « Ednid Roms » : si `Documents\Ednid Roms` ou `%APPDATA%\Ednid Roms` existe déjà, il continue de s'en servir et rien n'est perdu. Le dépôt, l'identifiant `ednid-roms` et l'`appId` gardent l'ancien nom pour que les mises à jour suivent.
 
-## Relier l'émulateur
+## Ouvrir un jeu
 
-Dans Virtual GBA / NDS, *Ajouter des jeux*, puis choisir le dossier de la galerie. À faire une seule fois : l'émulateur relit ce dossier à chaque ouverture. La galerie lit les données de l'émulateur (temps de jeu, dernière image) et n'y écrit jamais.
+Sur PC et Mac, la galerie note le jeu dans `a-ouvrir.json`, dans le dossier de données de l'émulateur, puis demande au launcher de l'ouvrir. L'émulateur efface la note en la lisant. S'il n'est pas installé, la galerie propose sa page dans la Boutique. Sur Android, le fichier est passé directement à l'application. À part cette note, la galerie ne fait que lire les données des émulateurs (temps de jeu, images).
 
 ## Sur Android
 
-Le dossier `android/` contient la mise en page du téléphone. L'application se construit depuis le dépôt du launcher : `node scripts/android-app.js <ce dossier>`. Au premier jeu, on choisit le dossier de la galerie ; l'émulateur du téléphone suit le même (*+ → Choisir un dossier*). La galerie n'y lit pas le temps de jeu : Android garde les données de chaque application séparées.
+Le dossier `android/` contient la mise en page du téléphone. L'application se construit depuis le dépôt du launcher : `node scripts/android-app.js <ce dossier>`. Au premier jeu, on choisit le dossier de la galerie ; l'émulateur du téléphone peut suivre le même (*+ → Choisir un dossier*), ce qui évite une copie de chaque jeu. La galerie n'y lit pas le temps de jeu : Android garde les données de chaque application séparées.
 
 ## Ajouter un jeu au dépôt
 
@@ -43,9 +49,11 @@ Le dépôt est réservé aux jeux libres, ou dont l'auteur autorise la redistrib
 | --- | --- |
 | `src/galerie.js` | dossiers, rangement, fiches et images |
 | `src/depot.js` | bibliothèque en ligne : lecture des Releases, téléchargement et contrôles |
-| `src/cartouches.js` | reconnaît les fichiers de jeu (copie de Virtual GBA / NDS) |
+| `src/cartouches.js` | reconnaît les jeux GB, GBC, GBA et DS (copie de Virtual GBA / NDS) |
+| `src/jeux.js` | y ajoute les jeux 3DS, GameCube, Wii et Wii U |
+| `src/emulateurs.js` | choisit l'émulateur et lui passe le jeu |
 | `renderer/app.js` | l'interface |
 
 Tests : `npm test`, et `electron test/captures.js` avec tes propres jeux d'essai.
 
-Game Boy, Game Boy Advance et Nintendo DS sont des marques de Nintendo, qui n'est pas lié à ce logiciel.
+Game Boy, Nintendo DS, Nintendo 3DS, GameCube, Wii et Wii U sont des marques de Nintendo, qui n'est pas lié à ce logiciel.

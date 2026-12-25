@@ -26,12 +26,12 @@ contextBridge.exposeInMainWorld('api', {
   choisirImage: (id, url) => appel('choisir-image', id, url),
   montrer: (id) => appel('montrer', id),
   corbeille: (id) => appel('corbeille', id),
+  retirer: (id) => appel('retirer', id),
 
   suivre: () => appel('dossier:suivre'),
   oublier: (d) => appel('dossier:oublier', d),
   changerDossier: () => appel('dossier:changer'),
   ouvrirDossier: () => appel('dossier:ouvrir'),
-  copierDossier: () => appel('dossier:copier'),
 
   enLigne: () => appel('en-ligne'),
   imageEnLigne: (url) => appel('image-en-ligne', url),
@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('api', {
   surInstallation: (cb) => ipcRenderer.on('installation', (_e, d) => cb(d)),
   surInstalle: (cb) => ipcRenderer.on('installe', (_e, d) => cb(d)),
 
-  emulateur: () => appel('emulateur'),
+  jouer: (id) => appel('jouer', id),
+  enAttente: (id) => appel('en-attente', id),
+  boutique: (id) => appel('boutique', id),
   lien: (url) => appel('lien', url),
 });

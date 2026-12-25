@@ -4,10 +4,13 @@
 const { api } = window;
 const { $, esc, toast, confirmer, quand } = window.Outils;
 const vue = $('#vue');
-const CONSOLES = { gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', ds: 'Nintendo DS' };
-const COURTS = { gb: 'GB', gbc: 'GBC', gba: 'GBA', ds: 'DS' };
-const TEINTES = { gb: ['#7f8c4a', '#3f4a22'], gbc: ['#2fb5a5', '#175c74'], gba: ['#6b5be0', '#2f2a78'], ds: ['#8a94a8', '#3d4456'] };
+const CONSOLES = { gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', ds: 'Nintendo DS', '3ds': 'Nintendo 3DS', gc: 'GameCube', wii: 'Wii', wiiu: 'Wii U' };
+const COURTS = { gb: 'GB', gbc: 'GBC', gba: 'GBA', ds: 'DS', '3ds': '3DS', gc: 'GameCube', wii: 'Wii', wiiu: 'Wii U' };
+const TEINTES = { gb: ['#7f8c4a', '#3f4a22'], gbc: ['#2fb5a5', '#175c74'], gba: ['#6b5be0', '#2f2a78'], ds: ['#8a94a8', '#3d4456'], '3ds': ['#d8485a', '#6d1a2b'], gc: ['#7a68c9', '#3a2c74'], wii: ['#7fb4cf', '#3b6680'], wiiu: ['#2f9ad0', '#14466b'] };
+const PORTABLES = ['gb', 'gbc', 'gba', 'ds']; // images en gros pixels, et jeux copiés dans la galerie
 const LICENCES = ['MIT', 'GPL-3.0', 'GPL-2.0', 'Apache-2.0', 'MPL-2.0', 'BSD', 'Zlib', 'CC0', 'CC BY', 'CC BY-SA', 'CC BY-NC-SA', 'Domaine public', 'Autorisation de l’auteur'];
+const LECTURE = '<span class="lecture"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>';
+const POINTS = '<svg class="i" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>';
 const COEUR = '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg>';
 const TELEPHONE = document.documentElement.classList.contains('android');
 const S = { page: 'galerie', filtre: 'tous', tri: localStorage.getItem('tri') || 'console', recherche: '', galerie: null, depot: '', enLigne: null, erreur: '', installation: { cle: null, part: 0, attente: [] } };
@@ -15,7 +18,7 @@ const S = { page: 'galerie', filtre: 'tous', tri: localStorage.getItem('tri') ||
 // Sur téléphone, un dossier choisi a pour chemin /documents/<numéro>/<nom>/…
 const chemin = (p) => p.replace(/^\/documents\/\d+\//, '');
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const poids = (o) => (o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: o < 10485760 ? 1 : 0 })} Mo`);
+const poids = (o) => (o >= 1e9 ? `${(o / 1024 ** 3).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Go` : o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: o < 10485760 ? 1 : 0 })} Mo`);
 const nombre = (n, un, plusieurs) => `${n.toLocaleString('fr-FR')} ${n > 1 ? plusieurs : un}`;
 function duree(s) {
   const h = Math.floor(s / 3600);
@@ -52,24 +55,21 @@ function filtres(jeux, favoris) {
 /* ------------------------------------------ Ma galerie ------------------------------------------ */
 const images = new Map(); // id -> { date, url }
 const fond = (c) => { const [a, b] = TEINTES[c] || TEINTES.ds; return `--a:${a};--b:${b}`; };
+const lisse = (j) => (PORTABLES.includes(j.console) ? '' : ' lisse');
 const cartouche = (j) => `<span class="cartouche">${j.icone ? '<canvas class="icone-ds" width="32" height="32"></canvas>' : `<b>${esc(j.titre.slice(0, 1).toUpperCase())}</b>`}</span>${COURTS[j.console] ? `<span class="badge">${COURTS[j.console]}</span>` : ''}`;
 
 function carte(j) {
   return `<article class="carte" data-id="${j.id}">
-    <button class="pochette" data-fiche="${j.id}" style="${fond(j.console)}" aria-label="Fiche de ${esc(j.titre)}">${cartouche(j)}</button>
+    <button class="pochette${lisse(j)}" data-jouer="${j.id}" style="${fond(j.console)}" title="Jouer" aria-label="Jouer à ${esc(j.titre)}">${cartouche(j)}${LECTURE}</button>
     <button class="coeur ${j.favori ? 'oui' : ''}" data-favori="${j.id}" title="${j.favori ? 'Enlever des favoris' : 'Mettre en favori'}" aria-pressed="${j.favori}">${COEUR}</button>
-    <div class="carte-bas"><div class="carte-texte"><div class="carte-titre" title="${esc(j.titre)}">${esc(j.titre)}</div><div class="carte-info">${poids(j.octets)}${j.temps ? ` · ${duree(j.temps)} de jeu` : ''}</div></div></div>
+    <div class="carte-bas"><div class="carte-texte"><div class="carte-titre" title="${esc(j.titre)}">${esc(j.titre)}</div><div class="carte-info">${poids(j.octets)}${j.temps ? ` · ${duree(j.temps)} de jeu` : ''}</div></div><button class="icon-btn" data-fiche="${j.id}" title="Fiche et options" aria-label="Fiche et options de ${esc(j.titre)}">${POINTS}</button></div>
   </article>`;
 }
 const bandeauEmulateur = () => {
-  const { emulateur, dossier } = S.galerie;
-  if (emulateur.relie || (TELEPHONE && localStorage.getItem('relie') === dossier)) return '';
-  if (TELEPHONE) {
-    return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / NDS</b><p>Dans l'émulateur, touche « + », puis « Choisir un dossier », et prends le même dossier : <code>${esc(chemin(dossier))}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
+  const { dossier } = S.galerie;
+  if (!TELEPHONE || localStorage.getItem('relie') === dossier) return '';
+  return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / NDS</b><p>Facultatif : tes jeux s'ouvrent déjà d'ici. Relié, l'émulateur les lit sans en faire une copie. Touche « + », puis « Choisir un dossier », et prends le même dossier : <code>${esc(chemin(dossier))}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
       <div class="boutons" style="flex:none"><button class="btn" data-action="relie">C'est fait</button><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button></div></section>`;
-  }
-  return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / NDS</b><p>${emulateur.present ? '' : 'Installe Virtual GBA / NDS depuis Ednid Factory. '}Dans l'émulateur, clique sur « Ajouter des jeux », puis choisis le dossier <code>${esc(dossier)}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
-    <div class="boutons" style="flex:none"><button class="btn" data-action="copier">Copier le chemin</button><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button></div></section>`;
 };
 const parNom = (a, b) => a.titre.localeCompare(b.titre, 'fr', { numeric: true });
 const TRIS = {
@@ -96,7 +96,7 @@ function vueGalerie() {
   }
   if (!jeux.length) {
     vue.innerHTML = `<div class="page vide"><h1>Ta galerie est vide</h1>
-      <p>Ajoute les copies de tes cartouches (<b>.gb</b>, <b>.gbc</b>, <b>.gba</b>, <b>.nds</b> ou <b>.zip</b>) : elles sont rangées par console dans un seul dossier.${TELEPHONE ? '' : ' Tu peux aussi les glisser ici.'}</p>
+      <p>${TELEPHONE ? 'Ajoute les copies de tes cartouches (<b>.gb</b>, <b>.gbc</b>, <b>.gba</b>, <b>.nds</b> ou <b>.zip</b>) : elles sont rangées par console dans un seul dossier.' : 'Ajoute ou glisse ici les copies de tes jeux Game Boy, Game Boy Advance, DS, 3DS, GameCube, Wii et Wii U, puis clique sur un jeu pour y jouer. Les plus gros (3DS, GameCube, Wii et Wii U) restent à leur place, les autres sont rangés par console.'}</p>
       <div class="vide-boutons"><button class="btn primary" data-action="ajouter">Ajouter mes jeux</button><button class="btn" data-action="suivre">Suivre un dossier</button><button class="btn" data-go="enligne">Voir les jeux à installer</button></div></div>`;
     return;
   }
@@ -152,13 +152,14 @@ function habiller(dans) {
 function fiche(id) {
   const j = S.galerie.jeux.find((x) => x.id === id);
   if (!j) return fermerModale();
-  modale(`<div class="fiche" data-id="${id}"><div><div class="pochette" style="${fond(j.console)}">${cartouche(j)}</div>
+  modale(`<div class="fiche" data-id="${id}"><div><div class="pochette${lisse(j)}" style="${fond(j.console)}">${cartouche(j)}</div>
     <div class="liste-options">
       <button data-option="favori">${j.favori ? 'Enlever des favoris' : 'Mettre en favori'}</button>
       <button data-option="renommer">Changer le nom</button>
       <button data-option="image">Choisir une image</button>
       ${j.imageChoisie ? '<button data-option="sans-image">Enlever cette image</button>' : ''}
       ${TELEPHONE ? '' : '<button data-option="montrer">Ouvrir l’emplacement du fichier</button>'}
+      ${j.seul && !TELEPHONE ? '<button data-option="retirer">Enlever de la galerie</button>' : ''}
       ${TELEPHONE && !j.range ? '' : `<button data-option="corbeille" class="danger">${TELEPHONE ? 'Supprimer du téléphone' : 'Mettre à la corbeille'}</button>`}
     </div></div>
     <div><h2>${esc(j.titre)}</h2>
@@ -167,7 +168,7 @@ function fiche(id) {
       ${j.auteur ? `<dt>Auteur</dt><dd>${esc(j.auteur)}</dd><dt>Licence</dt><dd>${esc(j.licence)}</dd>` : ''}
       ${j.joue ? `<dt>Temps de jeu</dt><dd>${duree(j.temps)}</dd><dt>Joué</dt><dd>${quand(j.joue)}</dd>` : ''}
       <dt>Ajouté</dt><dd>${quand(j.ajoute)}</dd><dt>Fichier</dt><dd>${esc(chemin(j.fichier))}</dd></dl>
-      <div class="choix"><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button>${j.source ? `<button class="btn" data-lien="${esc(j.source)}">Page du jeu</button>` : ''}<button class="btn" data-action="fermer">Fermer</button></div>
+      <div class="choix"><button class="btn primary" data-jouer="${id}">Jouer</button>${j.source ? `<button class="btn" data-lien="${esc(j.source)}">Page du jeu</button>` : ''}<button class="btn" data-action="fermer">Fermer</button></div>
     </div></div>`, true);
   decorer($('#modale .fiche'));
 }
@@ -197,6 +198,11 @@ async function option(id, quoi) {
   const j = S.galerie.jeux.find((x) => x.id === id);
   if (!j) return fermerModale();
   if (quoi === 'montrer') return tenter(api.montrer(id));
+  if (quoi === 'retirer') {
+    fermerModale();
+    majGalerie(await tenter(api.retirer(id)));
+    return toast('Jeu enlevé. Son fichier est resté à sa place.');
+  }
   if (quoi === 'renommer') {
     modale(`<h2>Changer le nom</h2><form id="formNom" data-id="${id}"><input class="input" name="titre" value="${esc(j.titre)}" maxlength="120" aria-label="Nom du jeu"><div class="choix"><button class="btn primary">Enregistrer</button><button type="button" class="btn" data-fiche="${id}">Annuler</button></div></form>`);
     $('#formNom input').select();
@@ -217,13 +223,36 @@ async function option(id, quoi) {
   fiche(id);
 }
 
+/* ------------------------------------------ Jouer ------------------------------------------ */
+let lancement = false;
+async function jouer(id) {
+  const j = S.galerie.jeux.find((x) => x.id === id);
+  if (!j || lancement) return;
+  lancement = true;
+  const r = await tenter(api.jouer(id));
+  setTimeout(() => { lancement = false; }, 1500); // un double-clic n'ouvre pas deux fois
+  if (!r) return;
+  if (!r.ouvert) {
+    modale(r.sorti
+      ? `<h2>Il te faut ${esc(r.nom)}</h2><p>C'est l'émulateur Ednid des jeux ${esc(CONSOLES[j.console])}. Installe-le depuis Ednid Factory, puis relance « ${esc(j.titre)} » d'ici.</p><div class="choix"><button class="btn primary" data-boutique="${r.id}">Voir dans la Boutique</button><button class="btn" data-action="fermer">Fermer</button></div>`
+      : `<h2>${esc(r.nom)} arrive bientôt</h2><p>C'est l'émulateur Ednid des jeux ${esc(CONSOLES[j.console])}. Il n'est pas encore dans la Boutique : « ${esc(j.titre)} » pourra s'ouvrir dès sa sortie.</p><div class="choix"><button class="btn primary" data-action="fermer">D'accord</button></div>`);
+    return;
+  }
+  fermerModale();
+  toast(`${j.titre} s'ouvre dans ${r.nom}`, false, 4000);
+  if (TELEPHONE) return;
+  setTimeout(async () => {
+    if (await api.enAttente(r.id).catch(() => false)) toast(`${r.nom} n'a pas encore pris le jeu. S'il est ouvert, mets-le à jour depuis Ednid Factory puis réessaie.`, true);
+  }, 25000);
+}
+
 /* ---------------------------------------- Jeux à installer ---------------------------------------- */
 function boutonInstaller(j) {
   const { cle, part, attente } = S.installation;
   if (cle === j.cle) return `<button class="btn installer" data-annuler="${esc(j.cle)}" title="Annuler"><span class="avance" style="width:${Math.round(part * 100)}%"></span><span class="texte">${Math.round(part * 100)} %</span></button>`;
   if (attente.includes(j.cle)) return `<button class="btn installer" data-annuler="${esc(j.cle)}" title="Annuler"><span class="texte">En attente</span></button>`;
   const id = S.galerie.installes[j.cle];
-  if (id) return `<button class="btn installer" data-fiche="${id}"><span class="texte">Installé</span></button>`;
+  if (id) return `<button class="btn installer" data-jouer="${id}"><span class="texte">Jouer</span></button>`;
   return `<button class="btn primary installer" data-installer="${esc(j.cle)}"><span class="texte">Installer</span></button>`;
 }
 function carteEnLigne(j) {
@@ -302,7 +331,7 @@ function vueReglages() {
       ${ignores.length ? `<div class="reglage"><div>${nombre(ignores.length, 'jeu du dépôt n’est pas affiché', 'jeux du dépôt ne sont pas affichés')}<ul class="ignores">${ignores.map((j) => `<li>${esc(j.titre)} : il manque ${esc(j.manque.join(', '))}</li>`).join('')}</ul></div></div>` : ''}
     </div>
     <h2 class="section-title">À propos</h2><div class="panel apropos"><p>ROM Library ${esc(S.version)}. Aucun jeu du commerce ni BIOS n'est fourni. Tes jeux restent sur ton ${TELEPHONE ? 'téléphone' : 'ordinateur'}.</p>
-      <p class="muted">Game Boy, Game Boy Advance et Nintendo DS sont des marques de Nintendo, qui n'est pas lié à ce logiciel.</p></div></div>`;
+      <p class="muted">${TELEPHONE ? 'Game Boy, Game Boy Advance et Nintendo DS' : 'Game Boy, Nintendo DS, Nintendo 3DS, GameCube, Wii et Wii U'} sont des marques de Nintendo, qui n'est pas lié à ce logiciel.</p></div></div>`;
 }
 function proposer() {
   modale(`<h2>Ajouter un jeu au dépôt</h2><p class="muted">GitHub s'ouvre avec la page déjà remplie. Il te reste à y ${TELEPHONE ? 'joindre' : 'glisser'} la ROM et ses images, puis à publier.</p>
@@ -337,7 +366,7 @@ function bilan(r) {
   if (r.ajoutes) dit.push(nombre(r.ajoutes, 'jeu ajouté', 'jeux ajoutés'));
   if (r.deja) dit.push(`${nombre(r.deja, 'jeu était', 'jeux étaient')} déjà là`);
   if (r.erreurs.length) dit.push(r.erreurs[0] + (r.erreurs.length > 1 ? ` (et ${nombre(r.erreurs.length - 1, 'autre', 'autres')})` : ''));
-  toast(dit.join(' · ') || 'Aucun jeu GB, GBC, GBA ou DS trouvé.', r.erreurs.length > 0);
+  toast(dit.join(' · ') || 'Aucun jeu trouvé.', r.erreurs.length > 0);
 }
 async function dossiers(promesse) {
   const r = await tenter(promesse);
@@ -364,8 +393,7 @@ const ACTIONS = {
     toast(r.nouveaux ? nombre(r.nouveaux, 'jeu trouvé', 'jeux trouvés') : premier ? 'Dossier choisi' : 'Aucun nouveau jeu dans ce dossier.');
   },
   'ouvrir-dossier': () => tenter(api.ouvrirDossier()),
-  copier: async () => { await tenter(api.copierDossier()); toast('Chemin copié'); },
-  emulateur: () => tenter(api.emulateur()),
+  emulateur: () => tenter(api.boutique('virtual-gba-ds')),
   recharger: () => { charger(); afficher(); },
   proposer,
   fermer: fermerModale,
@@ -378,13 +406,15 @@ document.addEventListener('click', async (e) => {
   else if ((b = c('[data-favori]'))) {
     const j = S.galerie.jeux.find((x) => x.id === b.dataset.favori);
     majGalerie(await tenter(api.modifier(j.id, { favori: !j.favori })));
-  } else if ((b = c('[data-fiche]'))) fiche(b.dataset.fiche);
+  } else if ((b = c('[data-jouer]'))) jouer(b.dataset.jouer);
+  else if ((b = c('[data-fiche]'))) fiche(b.dataset.fiche);
   else if ((b = c('[data-option]'))) option(b.closest('[data-id]').dataset.id, b.dataset.option);
   else if ((b = c('[data-filtre]'))) { S.filtre = b.dataset.filtre; afficher(); }
   else if ((b = c('[data-installer]'))) dossierPret().then((pret) => pret && tenter(api.installer(b.dataset.installer)));
   else if ((b = c('[data-annuler]'))) tenter(api.annuler(b.dataset.annuler));
   else if ((b = c('[data-detail]'))) detail(b.dataset.detail);
   else if ((b = c('[data-oublier]'))) majGalerie(await tenter(api.oublier(b.dataset.oublier)));
+  else if ((b = c('[data-boutique]'))) { fermerModale(); tenter(api.boutique(b.dataset.boutique)); }
   else if ((b = c('[data-lien]'))) tenter(api.lien(b.dataset.lien));
   else if (e.target.classList.contains('voile') && !e.target.dataset.question && !$('#modale form')) fermerModale();
 });
