@@ -1,6 +1,6 @@
 # ROM Library
 
-La galerie de ROM d'Ednid Factory, à côté de l'émulateur Virtual GBA / DS : Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS, sur Windows et Mac.
+La galerie de ROM d'Ednid Factory, à côté de l'émulateur Virtual GBA / DS : Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS, sur Windows, Mac et Android.
 
 - **Ma galerie** : tes jeux (`.gb`, `.gbc`, `.gba`, `.nds`, `.zip`) copiés et rangés par console dans `Documents\ROM Library`. Favoris, recherche, tri, images, temps de jeu lu dans l'émulateur. Un dossier « suivi » est lu sur place, sans copie.
 - **Jeux à installer** : les jeux libres du dépôt [ROM-Library-Jeux](https://github.com/Hiryonn/ROM-Library-Jeux), installés en un clic.
@@ -12,6 +12,10 @@ Le logiciel s'appelait « Ednid Roms » : si `Documents\Ednid Roms` ou `%APPDATA
 ## Relier l'émulateur
 
 Dans Virtual GBA / DS, *Ajouter des jeux*, puis choisir le dossier de la galerie. À faire une seule fois : l'émulateur relit ce dossier à chaque ouverture. La galerie lit les données de l'émulateur (temps de jeu, dernière image) et n'y écrit jamais.
+
+## Sur Android
+
+Le dossier `android/` contient la mise en page du téléphone. L'application se construit depuis le dépôt du launcher : `node scripts/android-app.js <ce dossier>`. Au premier jeu, on choisit le dossier de la galerie ; l'émulateur du téléphone suit le même (*+ → Choisir un dossier*). La galerie n'y lit pas le temps de jeu : Android garde les données de chaque application séparées.
 
 ## Ajouter un jeu au dépôt
 

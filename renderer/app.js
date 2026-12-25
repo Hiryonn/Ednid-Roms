@@ -9,8 +9,11 @@ const COURTS = { gb: 'GB', gbc: 'GBC', gba: 'GBA', ds: 'DS' };
 const TEINTES = { gb: ['#7f8c4a', '#3f4a22'], gbc: ['#2fb5a5', '#175c74'], gba: ['#6b5be0', '#2f2a78'], ds: ['#8a94a8', '#3d4456'] };
 const LICENCES = ['MIT', 'GPL-3.0', 'GPL-2.0', 'Apache-2.0', 'MPL-2.0', 'BSD', 'Zlib', 'CC0', 'CC BY', 'CC BY-SA', 'CC BY-NC-SA', 'Domaine public', 'Autorisation de l’auteur'];
 const COEUR = '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg>';
+const TELEPHONE = document.documentElement.classList.contains('android');
 const S = { page: 'galerie', filtre: 'tous', tri: 'nom', recherche: '', galerie: null, depot: '', enLigne: null, erreur: '', installation: { cle: null, part: 0, attente: [] } };
 
+// Sur téléphone, un dossier choisi a pour chemin /documents/<numéro>/<nom>/…
+const chemin = (p) => p.replace(/^\/documents\/\d+\//, '');
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const poids = (o) => (o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: o < 10485760 ? 1 : 0 })} Mo`);
 const nombre = (n, un, plusieurs) => `${n.toLocaleString('fr-FR')} ${n > 1 ? plusieurs : un}`;
@@ -60,7 +63,11 @@ function carte(j) {
 }
 const bandeauEmulateur = () => {
   const { emulateur, dossier } = S.galerie;
-  if (emulateur.relie) return '';
+  if (emulateur.relie || (TELEPHONE && localStorage.getItem('relie') === dossier)) return '';
+  if (TELEPHONE) {
+    return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / DS</b><p>Dans l'émulateur, touche « + », puis « Choisir un dossier », et prends le même dossier : <code>${esc(chemin(dossier))}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
+      <div class="boutons" style="flex:none"><button class="btn" data-action="relie">C'est fait</button><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button></div></section>`;
+  }
   return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / DS</b><p>${emulateur.present ? '' : 'Installe Virtual GBA / DS depuis Ednid Factory. '}Dans l'émulateur, clique sur « Ajouter des jeux », puis choisis le dossier <code>${esc(dossier)}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
     <div class="boutons" style="flex:none"><button class="btn" data-action="copier">Copier le chemin</button><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button></div></section>`;
 };
@@ -71,10 +78,16 @@ const TRIS = {
   poids: ['Les plus lourds', (a, b) => b.octets - a.octets],
 };
 function vueGalerie() {
-  const { jeux } = S.galerie;
+  const { jeux, dossier } = S.galerie;
+  if (!dossier) {
+    vue.innerHTML = `<div class="page vide"><h1>Où ranger tes jeux ?</h1>
+      <p>Choisis un dossier de ton téléphone, ou crée-en un (par exemple « ROM Library » dans Documents), puis touche « Utiliser ce dossier ». Tes jeux y seront rangés par console, et l'émulateur pourra lire le même dossier.</p>
+      <div class="vide-boutons"><button class="btn primary" data-action="changer-dossier">Choisir le dossier</button><button class="btn" data-go="enligne">Voir les jeux à installer</button></div></div>`;
+    return;
+  }
   if (!jeux.length) {
     vue.innerHTML = `<div class="page vide"><h1>Ta galerie est vide</h1>
-      <p>Ajoute les copies de tes cartouches (<b>.gb</b>, <b>.gbc</b>, <b>.gba</b>, <b>.nds</b> ou <b>.zip</b>) : elles sont rangées par console dans un seul dossier. Tu peux aussi les glisser ici.</p>
+      <p>Ajoute les copies de tes cartouches (<b>.gb</b>, <b>.gbc</b>, <b>.gba</b>, <b>.nds</b> ou <b>.zip</b>) : elles sont rangées par console dans un seul dossier.${TELEPHONE ? '' : ' Tu peux aussi les glisser ici.'}</p>
       <div class="vide-boutons"><button class="btn primary" data-action="ajouter">Ajouter mes jeux</button><button class="btn" data-action="suivre">Suivre un dossier</button><button class="btn" data-go="enligne">Voir les jeux à installer</button></div></div>`;
     return;
   }
@@ -101,12 +114,25 @@ async function decorer(el) {
   }
   if (p.url && el.isConnected) poserImage(el.querySelector('.pochette'), p.url);
 }
+// La page peut refuser une image selon la façon dont GitHub l'envoie : le logiciel la lit alors lui-même
+const secours = new Map();
+function avecSecours(img, url) {
+  img.onerror = async () => {
+    img.onerror = null;
+    if (!secours.has(url)) secours.set(url, api.imageEnLigne(url).catch(() => ''));
+    const lue = await secours.get(url);
+    if (lue) img.src = lue;
+  };
+  if (secours.has(url)) img.onerror();
+  else img.src = url;
+}
 function poserImage(pochette, url, classe = '') {
   const img = new Image();
   img.alt = '';
   img.className = classe;
   img.onload = () => pochette.querySelector('.cartouche').after(img);
-  img.src = url;
+  if (classe) avecSecours(img, url);
+  else img.src = url;
 }
 function habiller(dans) {
   guetteur.disconnect();
@@ -122,15 +148,15 @@ function fiche(id) {
       <button data-option="renommer">Changer le nom</button>
       <button data-option="image">Choisir une image</button>
       ${j.imageChoisie ? '<button data-option="sans-image">Enlever cette image</button>' : ''}
-      <button data-option="montrer">Ouvrir l’emplacement du fichier</button>
-      <button data-option="corbeille" class="danger">Mettre à la corbeille</button>
+      ${TELEPHONE ? '' : '<button data-option="montrer">Ouvrir l’emplacement du fichier</button>'}
+      ${TELEPHONE && !j.range ? '' : `<button data-option="corbeille" class="danger">${TELEPHONE ? 'Supprimer du téléphone' : 'Mettre à la corbeille'}</button>`}
     </div></div>
     <div><h2>${esc(j.titre)}</h2>
       ${j.description ? `<p class="description">${esc(j.description)}</p>` : ''}
       <dl class="infos"><dt>Console</dt><dd>${CONSOLES[j.console]}</dd><dt>Taille</dt><dd>${poids(j.octets)}</dd>
       ${j.auteur ? `<dt>Auteur</dt><dd>${esc(j.auteur)}</dd><dt>Licence</dt><dd>${esc(j.licence)}</dd>` : ''}
       ${j.joue ? `<dt>Temps de jeu</dt><dd>${duree(j.temps)}</dd><dt>Joué</dt><dd>${quand(j.joue)}</dd>` : ''}
-      <dt>Ajouté</dt><dd>${quand(j.ajoute)}</dd><dt>Fichier</dt><dd>${esc(j.fichier)}</dd></dl>
+      <dt>Ajouté</dt><dd>${quand(j.ajoute)}</dd><dt>Fichier</dt><dd>${esc(chemin(j.fichier))}</dd></dl>
       <div class="choix"><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button>${j.source ? `<button class="btn" data-lien="${esc(j.source)}">Page du jeu</button>` : ''}<button class="btn" data-action="fermer">Fermer</button></div>
     </div></div>`, true);
   decorer($('#modale .fiche'));
@@ -167,7 +193,8 @@ async function option(id, quoi) {
     return;
   }
   if (quoi === 'corbeille') {
-    if (!(await confirmer('Mettre ce jeu à la corbeille ?', `« ${j.titre} » quitte ta galerie. Tes sauvegardes dans l'émulateur sont gardées.`, 'Mettre à la corbeille'))) return;
+    const [question, oui] = TELEPHONE ? ['Supprimer ce jeu du téléphone ?', 'Supprimer'] : ['Mettre ce jeu à la corbeille ?', 'Mettre à la corbeille'];
+    if (!(await confirmer(question, `« ${j.titre} » quitte ta galerie. Tes sauvegardes dans l'émulateur sont gardées.`, oui))) return;
     majGalerie(await tenter(api.corbeille(id)));
     return;
   }
@@ -222,8 +249,9 @@ function detail(cle) {
   modale(`<div class="fiche" data-cle="${esc(cle)}"><div><div class="pochette" style="${fond(j.console)}">${cartouche(j)}</div><div class="place-installer">${boutonInstaller(j)}</div></div>
     <div><h2>${esc(j.titre)}</h2><p class="description">${esc(j.description) || '<span class="muted">Pas de description.</span>'}</p>
       <dl class="infos">${j.console ? `<dt>Console</dt><dd>${CONSOLES[j.console]}</dd>` : ''}<dt>Auteur</dt><dd>${esc(j.auteur)}</dd><dt>Licence</dt><dd>${esc(j.licence)}</dd><dt>Taille</dt><dd>${poids(j.taille)}</dd></dl>
-      ${j.images.length > 1 ? `<div class="captures">${j.images.slice(1).map((u) => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}
+      ${j.images.length > 1 ? `<div class="captures">${j.images.slice(1).map(() => '<img alt="">').join('')}</div>` : ''}
       <div class="choix" style="margin-top:14px"><button class="btn" data-lien="${esc(j.source)}">Page du jeu</button><button class="btn" data-action="fermer">Fermer</button></div></div></div>`, true);
+  document.querySelectorAll('#modale .captures img').forEach((img, i) => avecSecours(img, j.images[i + 1]));
   if (j.images[0]) poserImage($('#modale .pochette'), j.images[0], 'distante');
 }
 function majInstallation() {
@@ -254,8 +282,8 @@ function vueReglages() {
   const total = g.jeux.reduce((n, j) => n + j.octets, 0);
   vue.innerHTML = `<div class="page etroite"><h1 class="page-title">Réglages</h1>
     <h2 class="section-title">Mes dossiers</h2><div class="panel">
-      <div class="reglage"><div>Dossier de la galerie<small class="chemin">${esc(g.dossier)}</small><small>${nombre(g.jeux.length, 'jeu', 'jeux')}, ${poids(total)} avec les dossiers suivis</small></div><div class="boutons"><button class="btn petit-btn" data-action="ouvrir-dossier">Ouvrir</button><button class="btn petit-btn" data-action="changer-dossier">Changer</button></div></div>
-      ${g.suivis.map((d) => `<div class="reglage"><div>Dossier suivi<small class="chemin">${esc(d)}</small></div><button class="btn petit-btn" data-oublier="${esc(d)}">Ne plus suivre</button></div>`).join('')}
+      <div class="reglage"><div>Dossier de la galerie<small class="chemin">${esc(chemin(g.dossier)) || 'Pas encore choisi'}</small><small>${nombre(g.jeux.length, 'jeu', 'jeux')}, ${poids(total)} avec les dossiers suivis</small></div><div class="boutons">${TELEPHONE ? '' : '<button class="btn petit-btn" data-action="ouvrir-dossier">Ouvrir</button>'}<button class="btn petit-btn" data-action="changer-dossier">${g.dossier ? 'Changer' : 'Choisir'}</button></div></div>
+      ${g.suivis.map((d) => `<div class="reglage"><div>Dossier suivi<small class="chemin">${esc(chemin(d))}</small></div><button class="btn petit-btn" data-oublier="${esc(d)}">Ne plus suivre</button></div>`).join('')}
       <div class="reglage"><div>Suivre un autre dossier<small>Ses jeux apparaissent dans la galerie sans être copiés.</small></div><button class="btn petit-btn" data-action="suivre">Choisir</button></div>
     </div>
     <h2 class="section-title">Bibliothèque en ligne</h2><div class="panel">
@@ -263,11 +291,11 @@ function vueReglages() {
       <div class="reglage"><div>Ajouter un jeu au dépôt<small>Pour qui gère le dépôt. Jeux libres, ou partagés avec l'accord de leur auteur.</small></div><button class="btn petit-btn" data-action="proposer">Ajouter</button></div>
       ${ignores.length ? `<div class="reglage"><div>${nombre(ignores.length, 'jeu du dépôt n’est pas affiché', 'jeux du dépôt ne sont pas affichés')}<ul class="ignores">${ignores.map((j) => `<li>${esc(j.titre)} : il manque ${esc(j.manque.join(', '))}</li>`).join('')}</ul></div></div>` : ''}
     </div>
-    <h2 class="section-title">À propos</h2><div class="panel apropos"><p>ROM Library ${esc(S.version)}. Aucun jeu du commerce ni BIOS n'est fourni. Tes jeux restent sur ton ordinateur.</p>
+    <h2 class="section-title">À propos</h2><div class="panel apropos"><p>ROM Library ${esc(S.version)}. Aucun jeu du commerce ni BIOS n'est fourni. Tes jeux restent sur ton ${TELEPHONE ? 'téléphone' : 'ordinateur'}.</p>
       <p class="muted">Game Boy, Game Boy Advance et Nintendo DS sont des marques de Nintendo, qui n'est pas lié à ce logiciel.</p></div></div>`;
 }
 function proposer() {
-  modale(`<h2>Ajouter un jeu au dépôt</h2><p class="muted">GitHub s'ouvre avec la page déjà remplie. Il te reste à y glisser la ROM et ses images, puis à publier.</p>
+  modale(`<h2>Ajouter un jeu au dépôt</h2><p class="muted">GitHub s'ouvre avec la page déjà remplie. Il te reste à y ${TELEPHONE ? 'joindre' : 'glisser'} la ROM et ses images, puis à publier.</p>
     <form id="formAjout">
       <label class="champ">Nom du jeu<input class="input" name="titre" required maxlength="120"></label>
       <label class="champ">Auteur<input class="input" name="auteur" required maxlength="120"></label>
@@ -307,10 +335,24 @@ async function dossiers(promesse) {
   majGalerie(r.galerie);
   toast(r.nouveaux ? nombre(r.nouveaux, 'jeu trouvé', 'jeux trouvés') : 'Aucun nouveau jeu dans ce dossier.');
 }
+// Sur téléphone, le dossier de la galerie se choisit avant le premier jeu
+async function dossierPret() {
+  if (S.galerie.dossier) return true;
+  toast('Choisis d’abord où ranger tes jeux.');
+  await ACTIONS['changer-dossier']();
+  return !!S.galerie.dossier;
+}
 const ACTIONS = {
-  ajouter: async () => bilan(await tenter(api.ajouter())),
+  ajouter: async () => { if (await dossierPret()) bilan(await tenter(api.ajouter())); },
+  relie: () => { localStorage.setItem('relie', S.galerie.dossier); afficher(); },
   suivre: () => dossiers(api.suivre()),
-  'changer-dossier': () => dossiers(api.changerDossier()),
+  'changer-dossier': async () => {
+    const premier = !S.galerie.dossier;
+    const r = await tenter(api.changerDossier());
+    if (!r) return;
+    majGalerie(r.galerie);
+    toast(r.nouveaux ? nombre(r.nouveaux, 'jeu trouvé', 'jeux trouvés') : premier ? 'Dossier choisi' : 'Aucun nouveau jeu dans ce dossier.');
+  },
   'ouvrir-dossier': () => tenter(api.ouvrirDossier()),
   copier: async () => { await tenter(api.copierDossier()); toast('Chemin copié'); },
   emulateur: () => tenter(api.emulateur()),
@@ -329,7 +371,7 @@ document.addEventListener('click', async (e) => {
   } else if ((b = c('[data-fiche]'))) fiche(b.dataset.fiche);
   else if ((b = c('[data-option]'))) option(b.closest('[data-id]').dataset.id, b.dataset.option);
   else if ((b = c('[data-filtre]'))) { S.filtre = b.dataset.filtre; afficher(); }
-  else if ((b = c('[data-installer]'))) tenter(api.installer(b.dataset.installer));
+  else if ((b = c('[data-installer]'))) dossierPret().then((pret) => pret && tenter(api.installer(b.dataset.installer)));
   else if ((b = c('[data-annuler]'))) tenter(api.annuler(b.dataset.annuler));
   else if ((b = c('[data-detail]'))) detail(b.dataset.detail);
   else if ((b = c('[data-oublier]'))) majGalerie(await tenter(api.oublier(b.dataset.oublier)));

@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('api', {
   copierDossier: () => appel('dossier:copier'),
 
   enLigne: () => appel('en-ligne'),
+  imageEnLigne: (url) => appel('image-en-ligne', url),
   installer: (cle) => appel('installer', cle),
   annuler: (cle) => appel('annuler', cle),
   pageAjout: (fiche) => appel('page-ajout', fiche),

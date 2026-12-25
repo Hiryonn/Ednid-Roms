@@ -4,9 +4,9 @@
 // Seuls les jeux libres, ou dont l'auteur autorise la redistribution, y ont leur place :
 // un jeu sans auteur, licence reconnue et page d'origine n'est pas proposé.
 'use strict';
-const crypto = require('crypto');
 const fs = require('fs');
 const C = require('./cartouches');
+const recevoir = require('./reception'); // sur téléphone : android/reception.js
 
 const DEPOT = 'Hiryonn/ROM-Library-Jeux';
 const MO = 1024 * 1024;
@@ -93,26 +93,13 @@ function officiel(fichier) {
 
 // Télécharge le jeu dans « vers » et le contrôle ; en cas d'échec, il n'en reste rien
 async function telecharger(fetch, jeu, vers, { signal, progression = () => {} } = {}) {
-  const sortie = await fs.promises.open(vers, 'w');
-  let fini = false;
   try {
     const r = await fetch(jeu.url, { signal });
     if (!r.ok) throw new Error(`Le téléchargement a échoué (erreur ${r.status}).`);
-    const h = crypto.createHash('sha256');
-    let recu = 0;
-    for await (const bloc of r.body) {
-      recu += bloc.length;
-      if (recu > jeu.taille) throw new Error('Le fichier reçu ne correspond pas à celui du dépôt.');
-      h.update(bloc);
-      await sortie.writeFile(bloc);
-      progression(recu / jeu.taille);
-    }
-    if (recu !== jeu.taille || (jeu.sha256 && h.digest('hex') !== jeu.sha256)) throw new Error('Le téléchargement est incomplet ou abîmé. Réessaie.');
-    await sortie.close();
-    fini = true;
+    const { taille, sha256 } = await recevoir(r.body, vers, jeu.taille, progression);
+    if (taille !== jeu.taille || (jeu.sha256 && sha256 !== jeu.sha256)) throw new Error('Le téléchargement est incomplet ou abîmé. Réessaie.');
     if (officiel(vers)) throw new Error("Ce jeu porte le code d'un jeu du commerce : la bibliothèque en ligne ne propose que des jeux libres.");
   } catch (e) {
-    if (!fini) await sortie.close();
     fs.rmSync(vers, { force: true });
     throw signal && signal.aborted ? new Error('Installation annulée.') : e;
   }

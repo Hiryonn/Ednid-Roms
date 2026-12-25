@@ -17,6 +17,7 @@ const dossierDans = (parent) => {
 app.setPath('userData', dossierDans(app.getPath('appData')));
 
 const EMULATEUR = 'virtual-gba-ds';
+const TELEPHONE = process.platform === 'android';
 let win = null;
 let ednid = null;
 let enLigne = { jeux: [], ignores: [] };
@@ -105,8 +106,8 @@ function registerIpc() {
       return { ok: false, erreur: e.message };
     }
   });
-  const choisirDossier = async (title) => {
-    const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
+  const choisirDossier = async (title, ...proprietes) => {
+    const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', ...proprietes] });
     return r.canceled ? null : r.filePaths[0] || null;
   };
   const ajouter = async (chemins) => ({ ...(await G.ajouter(chemins)), galerie: G.lister() });
@@ -126,6 +127,10 @@ function registerIpc() {
   });
   gerer('montrer', (id) => shell.showItemInFolder(G.jeu(id).fichier));
   gerer('corbeille', async (id) => {
+    if (TELEPHONE) { // pas de corbeille : le fichier est supprimé
+      fs.rmSync(G.jeu(id).fichier);
+      return G.lister();
+    }
     try {
       await shell.trashItem(G.jeu(id).fichier);
     } catch {
@@ -142,7 +147,7 @@ function registerIpc() {
   });
   gerer('dossier:oublier', (d) => (G.neplusSuivre(String(d)), G.lister()));
   gerer('dossier:changer', async () => {
-    const d = await choisirDossier('Où ranger tes jeux ?');
+    const d = await choisirDossier('Où ranger tes jeux ?', 'createDirectory'); // sur téléphone : avec le droit d'y écrire
     if (!d) return null;
     G.changerDossier(d);
     return { nouveaux: await G.actualiser(), galerie: G.lister() };
@@ -154,6 +159,11 @@ function registerIpc() {
   gerer('dossier:copier', () => clipboard.writeText(G.lister().dossier));
 
   gerer('en-ligne', async () => (enLigne = await D.charger(telecharger)));
+  gerer('image-en-ligne', async (url) => {
+    if (!enLigne.jeux.some((j) => j.images.includes(url))) return '';
+    const r = await telecharger(url);
+    return r.ok ? G.enUrl(Buffer.from(await r.arrayBuffer())) : '';
+  });
   gerer('installer', demander);
   gerer('annuler', annuler);
   gerer('page-ajout', (fiche) => shell.openExternal(D.pageAjout(fiche || {})));
@@ -195,7 +205,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.ednidfactory.ednidroms');
   G.init({
     donnees: path.join(app.getPath('userData'), 'data'),
-    dossier: dossierDans(app.getPath('documents')),
+    dossier: TELEPHONE ? '' : dossierDans(app.getPath('documents')), // sur téléphone, l'utilisateur le choisit
     donneesEmulateur: path.join(app.getPath('appData'), 'Virtual GBA DS', 'data'),
   });
   registerIpc();

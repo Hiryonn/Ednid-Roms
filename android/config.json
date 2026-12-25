@@ -1,0 +1,1 @@
+{ "package": "com.ednidfactory.romlibrary", "nom": "ROM Library", "fond": "#12a5b8", "barre": ".topbar", "zoom": false, "remplace": { "./reception": "reception.js" } }

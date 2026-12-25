@@ -44,6 +44,7 @@ const dans = (dossier, f) => {
   const r = path.relative(dossier, f);
   return !r || (r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r));
 };
+const dossiers = () => [etat.dossier, ...etat.suivis].filter(Boolean); // sur téléphone, le premier est à choisir
 function jeu(id) {
   const j = Object.hasOwn(etat.jeux, id) ? etat.jeux[id] : null;
   if (!j) throw new Error("Ce jeu n'est plus dans la galerie.");
@@ -67,7 +68,7 @@ function lister() {
   const jeux = Object.values(etat.jeux).filter((j) => fs.existsSync(j.fichier)).map((j) => {
     const joue = (e && Object.hasOwn(e.jeux, j.id) && e.jeux[j.id]) || {};
     const choisie = date(path.join(base, 'images', j.id));
-    return { ...j, image: choisie || date(imageEmulateur(j.id)), imageChoisie: choisie > 0, temps: joue.temps || 0, joue: joue.joue || 0, range: dans(etat.dossier, j.fichier) };
+    return { ...j, image: choisie || date(imageEmulateur(j.id)), imageChoisie: choisie > 0, temps: joue.temps || 0, joue: joue.joue || 0, range: !!etat.dossier && dans(etat.dossier, j.fichier) };
   });
   return {
     jeux, dossier: etat.dossier, suivis: etat.suivis,
@@ -83,12 +84,13 @@ function mime(b) {
   if (b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
   return null;
 }
+const enUrl = (b) => (mime(b) ? `data:${mime(b)};base64,${b.toString('base64')}` : '');
 function image(id) {
   jeu(id);
   for (const f of [path.join(base, 'images', id), imageEmulateur(id)]) {
     if (!fs.existsSync(f)) continue;
-    const b = fs.readFileSync(f);
-    if (mime(b)) return `data:${mime(b)};base64,${b.toString('base64')}`;
+    const url = enUrl(fs.readFileSync(f));
+    if (url) return url;
   }
   return '';
 }
@@ -112,11 +114,15 @@ function inscrire(fichier) {
 // Un fichier illisible n'est pas relu à chaque ouverture, sauf s'il change
 const illisibles = new Map();
 const actualiser = aSonTour(async () => {
-  fs.mkdirSync(etat.dossier, { recursive: true });
+  try {
+    if (etat.dossier) fs.mkdirSync(etat.dossier, { recursive: true });
+  } catch {
+    throw new Error("Le dossier de ta galerie n'est plus accessible. Choisis-le à nouveau dans les réglages.");
+  }
   const connus = new Map(Object.values(etat.jeux).map((j) => [j.fichier, j]));
   let vus = 0;
   let nouveaux = 0;
-  for (const f of [etat.dossier, ...etat.suivis].flatMap((d) => C.chercher(d))) {
+  for (const f of dossiers().flatMap((d) => C.chercher(d))) {
     const s = fs.statSync(f, { throwIfNoEntry: false });
     if (!s) continue;
     const j = connus.get(f);
@@ -134,6 +140,7 @@ const actualiser = aSonTour(async () => {
 
 const nomDeFichier = (nom) => nom.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim().slice(0, 120) || 'Jeu';
 function placeLibre(console_, nom, ext) {
+  if (!etat.dossier) throw new Error('Choisis d’abord où ranger tes jeux.');
   const d = path.join(etat.dossier, RANGEMENT[console_]);
   fs.mkdirSync(d, { recursive: true });
   let f = path.join(d, `${nom}.${ext}`);
@@ -180,7 +187,12 @@ const installer = aSonTour(async (provisoire, fiche, octetsImage) => {
   if (etat.jeux[id] && fs.existsSync(etat.jeux[id].fichier)) fs.rmSync(provisoire, { force: true });
   else {
     const vers = placeLibre(r.console, nomDeFichier(fiche.titre), C.extension(provisoire));
-    await fs.promises.copyFile(provisoire, vers);
+    try {
+      await fs.promises.copyFile(provisoire, vers);
+    } catch (e) {
+      fs.rmSync(vers, { force: true });
+      throw new Error(e.code === 'ENOSPC' ? "Il n'y a plus assez de place sur le disque." : "Le jeu n'a pas pu être rangé dans ta galerie.");
+    }
     fs.rmSync(provisoire, { force: true });
     id = inscrire(vers).id;
     etat.jeux[id].titre = fiche.titre;
@@ -205,13 +217,13 @@ function verifierDossier(d) {
 }
 function suivre(d) {
   verifierDossier(d);
-  if (![etat.dossier, ...etat.suivis].some((x) => dans(x, d))) etat.suivis.push(d);
+  if (!dossiers().some((x) => dans(x, d))) etat.suivis.push(d);
   garder();
 }
 // Les fichiers restent où ils sont : seules leurs fiches quittent la galerie
 function neplusSuivre(d) {
   etat.suivis = etat.suivis.filter((x) => x !== d);
-  const lus = [etat.dossier, ...etat.suivis];
+  const lus = dossiers();
   for (const j of Object.values(etat.jeux)) if (!lus.some((x) => dans(x, j.fichier))) delete etat.jeux[j.id];
   garder();
 }
@@ -221,8 +233,8 @@ function changerDossier(d) {
   if (d === ancien) return;
   etat.dossier = d;
   etat.suivis = etat.suivis.filter((x) => !dans(d, x));
-  if (!dans(d, ancien) && !etat.suivis.some((x) => dans(x, ancien))) etat.suivis.push(ancien); // ses jeux restent visibles
+  if (ancien && !dans(d, ancien) && !etat.suivis.some((x) => dans(x, ancien))) etat.suivis.push(ancien); // ses jeux restent visibles
   garder();
 }
 
-module.exports = { init, lister, jeu, image, mettreImage, actualiser, ajouter, installer, modifier, suivre, neplusSuivre, changerDossier };
+module.exports = { init, lister, jeu, image, enUrl, mettreImage, actualiser, ajouter, installer, modifier, suivre, neplusSuivre, changerDossier };

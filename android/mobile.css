@@ -1,0 +1,37 @@
+/* ROM Library sur téléphone : onglets en bas, sous le pouce. */
+@media (max-width: 760px) {
+  :root { --pad: 16px; }
+  .topbar { gap: 8px; padding: 0 10px; height: 56px; backdrop-filter: none; background: var(--bg2); }
+  .brand-name { display: none; }
+  .top-right { flex: 1; min-width: 0; margin: 0; }
+  .search { flex: 1; width: auto; min-width: 0; height: 40px; }
+  .search input { min-width: 0; font-size: 16px; }
+  .ednid-account > :not(.ednid-avatar) { display: none; }
+  .topbar [data-action="ajouter"] { width: 42px; height: 40px; padding: 0; font-size: 0; flex: none; }
+  .topbar [data-action="ajouter"]::before { content: '+'; font-size: 25px; font-weight: 500; line-height: 1; }
+  .nav { position: fixed; inset: auto 0 0 0; height: 60px; z-index: 60; gap: 0; background: var(--bg2); border-top: 1px solid var(--line); }
+  .nav-link { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; font-size: 11px; border-radius: 0; }
+  .nav-link:hover { background: none; }
+  .nav-link svg { width: 22px; height: 22px; }
+  .nav-link.active { background: none; box-shadow: none; color: var(--accent); }
+  .view { inset: 56px 0 60px 0; }
+  .page { padding-top: 16px; padding-bottom: 30px; }
+  .page-title { font-size: 22px; }
+  .outils { gap: 12px; }
+  .outils .filtres { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); }
+  .outils .select, .outils .btn { flex: 1; height: 42px; }
+  .puce { flex: none; height: 38px; }
+  .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 13px; }
+  .vide { padding-top: 7vh; }
+  .petit-btn { height: 38px; }
+  .reglage .petit-btn { flex: none; }
+  .relier .btn { flex: 1; }
+  .input, .select { font-size: 16px; }
+  .boite.large { padding: 18px; }
+  .fiche { gap: 14px; }
+  .fiche .pochette { max-width: 200px; margin: 0 auto; }
+  .fiche .choix .btn { flex: 1; }
+  .toast { bottom: 76px; width: max-content; }
+}
+/* Pas de survol au doigt : le cœur reste visible */
+html.android .coeur { opacity: 1; width: 36px; height: 36px; }
