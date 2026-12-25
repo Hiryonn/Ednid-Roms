@@ -1,6 +1,6 @@
 # ROM Library
 
-La galerie de ROM d'Ednid Factory, à côté de l'émulateur Virtual GBA / DS : Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS, sur Windows, Mac et Android.
+La galerie de ROM d'Ednid Factory, à côté de l'émulateur Virtual GBA / NDS : Game Boy, Game Boy Color, Game Boy Advance et Nintendo DS, sur Windows, Mac et Android.
 
 - **Ma galerie** : tes jeux (`.gb`, `.gbc`, `.gba`, `.nds`, `.zip`) copiés et rangés par console dans `Documents\ROM Library`. Favoris, recherche, tri, images, temps de jeu lu dans l'émulateur. Un dossier « suivi » est lu sur place, sans copie.
 - **Jeux à installer** : les jeux libres du dépôt [ROM-Library-Jeux](https://github.com/Hiryonn/ROM-Library-Jeux), installés en un clic.
@@ -11,7 +11,7 @@ Le logiciel s'appelait « Ednid Roms » : si `Documents\Ednid Roms` ou `%APPDATA
 
 ## Relier l'émulateur
 
-Dans Virtual GBA / DS, *Ajouter des jeux*, puis choisir le dossier de la galerie. À faire une seule fois : l'émulateur relit ce dossier à chaque ouverture. La galerie lit les données de l'émulateur (temps de jeu, dernière image) et n'y écrit jamais.
+Dans Virtual GBA / NDS, *Ajouter des jeux*, puis choisir le dossier de la galerie. À faire une seule fois : l'émulateur relit ce dossier à chaque ouverture. La galerie lit les données de l'émulateur (temps de jeu, dernière image) et n'y écrit jamais.
 
 ## Sur Android
 
@@ -43,7 +43,7 @@ Le dépôt est réservé aux jeux libres, ou dont l'auteur autorise la redistrib
 | --- | --- |
 | `src/galerie.js` | dossiers, rangement, fiches et images |
 | `src/depot.js` | bibliothèque en ligne : lecture des Releases, téléchargement et contrôles |
-| `src/cartouches.js` | reconnaît les fichiers de jeu (copie de Virtual GBA / DS) |
+| `src/cartouches.js` | reconnaît les fichiers de jeu (copie de Virtual GBA / NDS) |
 | `renderer/app.js` | l'interface |
 
 Tests : `npm test`, et `electron test/captures.js` avec tes propres jeux d'essai.

@@ -8,7 +8,7 @@ const C = require('./cartouches');
 
 const RANGEMENT = { gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', ds: 'Nintendo DS' };
 let base;
-let emulateur; // données de Virtual GBA / DS : seulement lues
+let emulateur; // données de Virtual GBA / NDS : seulement lues
 let etat = { dossier: '', suivis: [], jeux: {}, installes: {} };
 
 function garder() {

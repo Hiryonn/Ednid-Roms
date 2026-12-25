@@ -10,7 +10,7 @@ const TEINTES = { gb: ['#7f8c4a', '#3f4a22'], gbc: ['#2fb5a5', '#175c74'], gba: 
 const LICENCES = ['MIT', 'GPL-3.0', 'GPL-2.0', 'Apache-2.0', 'MPL-2.0', 'BSD', 'Zlib', 'CC0', 'CC BY', 'CC BY-SA', 'CC BY-NC-SA', 'Domaine public', 'Autorisation de l’auteur'];
 const COEUR = '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg>';
 const TELEPHONE = document.documentElement.classList.contains('android');
-const S = { page: 'galerie', filtre: 'tous', tri: 'nom', recherche: '', galerie: null, depot: '', enLigne: null, erreur: '', installation: { cle: null, part: 0, attente: [] } };
+const S = { page: 'galerie', filtre: 'tous', tri: localStorage.getItem('tri') || 'console', recherche: '', galerie: null, depot: '', enLigne: null, erreur: '', installation: { cle: null, part: 0, attente: [] } };
 
 // Sur téléphone, un dossier choisi a pour chemin /documents/<numéro>/<nom>/…
 const chemin = (p) => p.replace(/^\/documents\/\d+\//, '');
@@ -65,18 +65,27 @@ const bandeauEmulateur = () => {
   const { emulateur, dossier } = S.galerie;
   if (emulateur.relie || (TELEPHONE && localStorage.getItem('relie') === dossier)) return '';
   if (TELEPHONE) {
-    return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / DS</b><p>Dans l'émulateur, touche « + », puis « Choisir un dossier », et prends le même dossier : <code>${esc(chemin(dossier))}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
+    return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / NDS</b><p>Dans l'émulateur, touche « + », puis « Choisir un dossier », et prends le même dossier : <code>${esc(chemin(dossier))}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
       <div class="boutons" style="flex:none"><button class="btn" data-action="relie">C'est fait</button><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button></div></section>`;
   }
-  return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / DS</b><p>${emulateur.present ? '' : 'Installe Virtual GBA / DS depuis Ednid Factory. '}Dans l'émulateur, clique sur « Ajouter des jeux », puis choisis le dossier <code>${esc(dossier)}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
+  return `<section class="panel relier"><div><b>Relie ta galerie à Virtual GBA / NDS</b><p>${emulateur.present ? '' : 'Installe Virtual GBA / NDS depuis Ednid Factory. '}Dans l'émulateur, clique sur « Ajouter des jeux », puis choisis le dossier <code>${esc(dossier)}</code>. À faire une seule fois : tes prochains jeux y apparaîtront tout seuls.</p></div>
     <div class="boutons" style="flex:none"><button class="btn" data-action="copier">Copier le chemin</button><button class="btn primary" data-action="emulateur">Ouvrir l'émulateur</button></div></section>`;
 };
+const parNom = (a, b) => a.titre.localeCompare(b.titre, 'fr', { numeric: true });
 const TRIS = {
-  nom: ['Par nom', (a, b) => a.titre.localeCompare(b.titre, 'fr', { numeric: true })],
+  console: ['Par console', parNom],
+  nom: ['Par nom', parNom],
   ajout: ['Ajoutés récemment', (a, b) => b.ajoute - a.ajoute],
   joue: ['Joués récemment', (a, b) => b.joue - a.joue || a.titre.localeCompare(b.titre, 'fr')],
   poids: ['Les plus lourds', (a, b) => b.octets - a.octets],
 };
+// Une rubrique par console, sauf quand il n'y en a qu'une à montrer
+function grille(liste, faireCarte, parConsole) {
+  const cartes = (l) => `<div class="grille">${l.map(faireCarte).join('')}</div>`;
+  const rubriques = [...Object.keys(CONSOLES), null].map((c) => [c, liste.filter((j) => (CONSOLES[j.console] ? j.console : null) === c)]).filter(([, l]) => l.length);
+  if (!parConsole || rubriques.length < 2) return cartes(liste);
+  return rubriques.map(([c, l]) => `<section class="rubrique"><h2 class="section-title">${CONSOLES[c] || 'Autres'} <span class="dim">${l.length}</span></h2>${cartes(l)}</section>`).join('');
+}
 function vueGalerie() {
   const { jeux, dossier } = S.galerie;
   if (!dossier) {
@@ -91,10 +100,11 @@ function vueGalerie() {
       <div class="vide-boutons"><button class="btn primary" data-action="ajouter">Ajouter mes jeux</button><button class="btn" data-action="suivre">Suivre un dossier</button><button class="btn" data-go="enligne">Voir les jeux à installer</button></div></div>`;
     return;
   }
+  if (!TRIS[S.tri]) S.tri = 'console';
   const liste = jeux.filter(correspond).sort(TRIS[S.tri][1]);
   vue.innerHTML = `<div class="page">${bandeauEmulateur()}
     <div class="outils">${filtres(jeux, true)}<select class="select" id="tri" aria-label="Trier">${Object.entries(TRIS).map(([k, [nom]]) => `<option value="${k}" ${S.tri === k ? 'selected' : ''}>${nom}</option>`).join('')}</select></div>
-    ${liste.length ? `<div class="grille">${liste.map(carte).join('')}</div>` : '<p class="muted">Aucun jeu ne correspond à ta recherche.</p>'}</div>`;
+    ${liste.length ? grille(liste, carte, S.tri === 'console') : '<p class="muted">Aucun jeu ne correspond à ta recherche.</p>'}</div>`;
   habiller(vue);
 }
 // Images des jeux et icônes DS, chargées quand la carte approche de l'écran
@@ -234,10 +244,10 @@ function vueEnLigne() {
     vue.innerHTML = '<div class="page vide"><h1>Aucun jeu pour l’instant</h1><p>Les jeux libres ajoutés à la bibliothèque apparaîtront ici, prêts à installer.</p><div class="vide-boutons"><button class="btn" data-action="recharger">Actualiser</button></div></div>';
     return;
   }
-  const liste = jeux.filter(correspond).sort((a, b) => a.titre.localeCompare(b.titre, 'fr', { numeric: true }));
+  const liste = jeux.filter(correspond).sort(parNom);
   vue.innerHTML = `<div class="page"><h1 class="page-title">Jeux à installer</h1><p class="page-sub">Des jeux libres, ou partagés avec l'accord de leur auteur.</p>
     <div class="outils">${filtres(jeux, false)}<button class="btn" data-action="recharger">Actualiser</button></div>
-    ${liste.length ? `<div class="grille">${liste.map(carteEnLigne).join('')}</div>` : '<p class="muted">Aucun jeu ne correspond à ta recherche.</p>'}</div>`;
+    ${liste.length ? grille(liste, carteEnLigne, true) : '<p class="muted">Aucun jeu ne correspond à ta recherche.</p>'}</div>`;
   for (const el of vue.querySelectorAll('[data-cle]')) {
     const j = jeuEnLigne(el.dataset.cle);
     if (j.images[0]) poserImage(el.querySelector('.pochette'), j.images[0], 'distante');
@@ -391,7 +401,7 @@ document.addEventListener('submit', async (e) => {
     fermerModale();
   }
 });
-vue.addEventListener('change', (e) => { if (e.target.id === 'tri') { S.tri = e.target.value; afficher(); } });
+vue.addEventListener('change', (e) => { if (e.target.id === 'tri') { S.tri = e.target.value; localStorage.setItem('tri', S.tri); afficher(); } });
 $('#recherche').addEventListener('input', (e) => {
   S.recherche = e.target.value.trim();
   if (S.page === 'reglages') aller('galerie');

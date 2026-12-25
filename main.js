@@ -88,9 +88,9 @@ function ouvrirEmulateur() {
   return new Promise((oui, non) => {
     execFile('reg', ['query', 'HKCU\\Software\\Classes\\ednid-factory\\shell\\open\\command', '/ve'], { windowsHide: true }, (e, sortie) => {
       const exe = !e && (/"([^"]+\.exe)"/i.exec(sortie) || [])[1];
-      if (!exe || !fs.existsSync(exe)) return non(new Error('Ouvre Virtual GBA / DS depuis Ednid Factory.'));
+      if (!exe || !fs.existsSync(exe)) return non(new Error('Ouvre Virtual GBA / NDS depuis Ednid Factory.'));
       const p = spawn(exe, [`--lancer=${EMULATEUR}`], { detached: true, stdio: 'ignore' });
-      p.once('error', () => non(new Error('Ouvre Virtual GBA / DS depuis Ednid Factory.')));
+      p.once('error', () => non(new Error('Ouvre Virtual GBA / NDS depuis Ednid Factory.')));
       p.once('spawn', () => { p.unref(); oui(); });
     });
   });
